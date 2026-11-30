@@ -417,8 +417,8 @@ type SourceMainToWorkerMessage =
       kind: WorkerSourceKind;
       /** 原始文件名。 */
       fileName: string;
-      /** Worker 直接读取的原始文件。 */
-      file: File;
+      /** 本地文件直接传递；远程来源只发送可克隆的区间描述符。 */
+      file: File | WorkerRangeDescriptor;
       /** 宿主可选的资源保护策略。 */
       resourcePolicy?: OfficeParseResourcePolicy;
     }
@@ -577,9 +577,39 @@ type SourceWorkerToMainMessage =
 /** 主线程能够发送给解析 Worker 的全部消息。 */
 export type MainToWorkerMessage =
   | ParseMainToWorkerMessage
-  | SourceMainToWorkerMessage;
+  | SourceMainToWorkerMessage
+  | SourceRangeResponse;
 
 /** 解析 Worker 能够发送给主线程的全部消息。 */
 export type WorkerToMainMessage =
   | ParseWorkerToMainMessage
-  | SourceWorkerToMainMessage;
+  | SourceWorkerToMainMessage
+  | SourceRangeRequest;
+
+/** 区间来源不传递 URL、认证头或读取函数，只声明本次任务可用的字节范围。 */
+export interface WorkerRangeDescriptor {
+  kind: 'range';
+  sourceId: string;
+  name: string;
+  size: number;
+  mimeType?: string;
+  previewKind: WorkerSourceKind;
+}
+/** 区间消息同时校验任务、文档和来源，迟到回复不能命中新文档。 */
+export interface SourceRangeIdentity {
+  version: number;
+  taskId: string;
+  documentSessionId: string;
+  sourceId: string;
+  readId: number;
+}
+export type SourceRangeRequest = SourceRangeIdentity &
+  (
+    | { type: 'source-read'; offset: number; length: number }
+    | { type: 'source-read-cancel' }
+  );
+export type SourceRangeResponse = SourceRangeIdentity & {
+  type: 'source-read-result';
+  bytes?: Uint8Array;
+  error?: SerializedParseError;
+};

@@ -61,16 +61,20 @@ export const DocumentViewer = defineComponent({
       viewer = createViewer(host.value, {
         ...icons.convert(props.options),
         plugins: props.plugins,
-        onReady: (session) => emit('ready', session),
+        onReady: (session) => {
+          if (!closed && task === generation) emit('ready', session);
+        },
         onCapabilitiesChange: (capabilities) => {
-          if (!closed) {
+          if (!closed && task === generation) {
             notify(capabilityListeners);
             emit('capabilitiesChange', capabilities);
           }
         },
-        onError: report,
+        onError: (error) => {
+          if (!closed && task === generation) report(error);
+        },
         onStateChange: (state) => {
-          if (!closed) {
+          if (!closed && task === generation) {
             notify(listeners);
             emit('stateChange', state);
           }

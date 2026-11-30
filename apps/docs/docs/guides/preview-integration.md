@@ -16,9 +16,15 @@ React, Vue 3, Vue 2 and JavaScript adapters share the DOM shell, format plugins 
 
 ## Before you start
 
+Install the unified package and choose a framework subentry:
+
+    pnpm add @filumo/viewer
+
+Independently versioned packages such as @filumo/react and @filumo/office remain supported; the examples below use unified subentries.
+
 Check npm for published versions; before release use packed workspace artifacts. Run pnpm install --frozen-lockfile and pnpm build in this repository, then start demo:react, demo:vue3, demo:vue2 or demo:js.
 
-For an external project, use local packed artifacts rather than linking a package's source directory. pnpm test:consumers packs workspace dependencies and verifies isolated installations; records are stored in tmp/testing/consumers.json. It does not publish packages. After release, choose your adapter and required format packages, or use the @filumo/viewer preset. See the [package overview](./packages) for all sixteen packages.
+For an external project, use local packed artifacts rather than linking a package's source directory. pnpm test:consumers packs workspace dependencies and verifies isolated installations; records are stored in tmp/testing/consumers.json. It does not publish packages. After release, install @filumo/viewer and choose its framework and format subentries by default. See the [package overview](./packages) for all sixteen packages.
 
 No CSS import is required in normal mode. Do not install framework adapters your host does not use.
 
@@ -26,9 +32,9 @@ No CSS import is required in normal mode. Do not install framework adapters your
 
 ```tsx | pure
 import { useRef } from 'react';
-import { DocumentViewer } from '@filumo/react';
-import { office } from '@filumo/office';
-import type { ViewerHandle } from '@filumo/react';
+import { DocumentViewer } from '@filumo/viewer/react';
+import { office } from '@filumo/viewer/office';
+import type { ViewerHandle } from '@filumo/viewer/react';
 
 const plugins = [office({ worker: 'auto' })];
 export function OfficePreview({ file }: { file?: File }) {
@@ -60,9 +66,9 @@ Memoize dynamic plugin configuration, including the options used as dependencies
 ```vue | pure
 <script setup lang="ts">
 import { shallowRef } from 'vue';
-import { DocumentViewer } from '@filumo/vue';
-import { office } from '@filumo/office';
-import type { ViewerHandle } from '@filumo/vue';
+import { DocumentViewer } from '@filumo/viewer/vue';
+import { office } from '@filumo/viewer/office';
+import type { ViewerHandle } from '@filumo/viewer/vue';
 
 defineProps<{ file?: File }>();
 const handle = shallowRef<ViewerHandle>();
@@ -92,8 +98,8 @@ Use Options API, without requiring script setup:
 
 ```vue | pure
 <script>
-import { DocumentViewer } from '@filumo/vue2';
-import { office } from '@filumo/office';
+import { DocumentViewer } from '@filumo/viewer/vue2';
+import { office } from '@filumo/viewer/office';
 const plugins = Object.freeze([office()]);
 export default {
   components: { DocumentViewer },
@@ -128,8 +134,8 @@ Keep the plugin array stable and frozen. Do not store viewer/session objects in 
 ## JavaScript and custom controls
 
 ```ts | pure
-import { createViewer } from '@filumo/dom';
-import { office } from '@filumo/office';
+import { createViewer } from '@filumo/viewer/dom';
+import { office } from '@filumo/viewer/office';
 
 export function mountPreview(
   container: HTMLElement,
@@ -169,7 +175,7 @@ The container needs a usable size. Call the returned cleanup function on host un
 ## Standard preset
 
 ```tsx | pure
-import { DocumentViewer } from '@filumo/react';
+import { DocumentViewer } from '@filumo/viewer/react';
 import { standardPlugins } from '@filumo/viewer';
 export function Preview({ file }: { file?: File }) {
   return (
@@ -189,7 +195,7 @@ standardPlugins is a frozen array of ten descriptors: Office, text, JSON, Markdo
 A factory returns a new DocumentSource lease, not a Response. Use it for dynamic authentication, custom caching or reads:
 
 ```ts | pure
-import type { DocumentSource } from '@filumo/core';
+import type { DocumentSource } from '@filumo/viewer/core';
 const sourceFactory = (): DocumentSource => ({
   name: 'report.docx',
   async readAll(signal) {
@@ -208,7 +214,7 @@ const sourceFactory = (): DocumentSource => ({
 await viewer.open(sourceFactory);
 ```
 
-Optional readRange(offset, length, signal) supports range reads; the current Office driver may still need the whole file. Respect AbortSignal and make disposal idempotent.
+For efficient lazy reading, provide getRangeReader(signal) with a known length and a real read(offset, length, signal) method. A readRange method alone does not establish efficient network ranges. Remote OOXML consumes the range reader; other sources retain the full-file path. Reads honor cancellation and dispose is idempotent.
 
 ## Links, fonts and resources
 
@@ -245,7 +251,7 @@ Next.js hosts can use a client component. Module scope creates descriptors only;
 
 ```tsx | pure
 'use client';
-import { DocumentViewer } from '@filumo/react';
+import { DocumentViewer } from '@filumo/viewer/react';
 import { standardPlugins } from '@filumo/viewer';
 export function FilePreview({ url }: { url: string }) {
   return (
@@ -275,4 +281,4 @@ The Office examples above are minimal integrations, not an Office-only limitatio
 
 PDF uses matching bundled resources through pdf() by default. assetsBaseUrl, cMapUrl, standardFontDataUrl, wasmUrl and iccUrl are optional deployment overrides. Playground examples no longer point to this site's resource directory.
 
-Styles load automatically by default. External mode requires direct dependencies and imports for @filumo/dom/styles.css and enabled-format styles.css; Office overlays also require @filumo/image/styles.css. Adapters and the preset have no standalone styles.css. See [text and structured formats](./text-formats) and [images and PDF](./image-pdf).
+Styles load automatically by default. With the unified package, external CSS also uses @filumo/viewer/dom/styles.css and the active format subentries; Office overlays additionally need @filumo/viewer/image/styles.css. Only standalone-package mode needs separate direct dependencies for those styles. See [text and structured formats](./text-formats) and [images and PDF](./image-pdf).

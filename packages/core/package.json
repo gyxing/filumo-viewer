@@ -1,6 +1,6 @@
 {
   "name": "@filumo/core",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Headless document sessions, file sources and plugin protocols for Filumo, with DOM-free text utilities.",
   "keywords": [
     "filumo",

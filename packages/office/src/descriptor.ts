@@ -17,6 +17,8 @@ export const office: OfficeFactory = (options = {}) => {
   return {
     document: {
       id: 'office',
+      // 无可靠后缀时先确认 Office 身份，普通 ZIP 再交给归档插件。
+      priority: 10,
       protocolVersion: 1,
       extensions: SUPPORTED_OFFICE_EXTENSIONS,
       mimeTypes,
@@ -28,21 +30,20 @@ export const office: OfficeFactory = (options = {}) => {
               extension,
             )) ||
             (source.mimeType &&
-              mimeTypes.includes(source.mimeType.split(';')[0])),
+              mimeTypes.includes(
+                source.mimeType.split(';')[0].trim().toLowerCase(),
+              )),
         );
         if (metadataMatch) return true;
-        const bytes = source.readRange
-          ? await source.readRange(0, 8, signal)
-          : await source.readAll(signal);
-        // 仅识别容器签名；细分格式目录检查延后到 Office 驱动，保持描述符轻量。
+        const { probeOfficeContainer } = await import(
+          './runtime/probeOfficeContainer'
+        );
         return (
-          (bytes[0] === 0x50 &&
-            bytes[1] === 0x4b &&
-            bytes[2] === 3 &&
-            bytes[3] === 4) ||
-          [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1].every(
-            (value, index) => bytes[index] === value,
-          )
+          (await probeOfficeContainer(
+            source,
+            signal,
+            options.resourcePolicy,
+          )) !== undefined
         );
       },
       async load() {

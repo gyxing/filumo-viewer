@@ -67,13 +67,13 @@ Initial scale is format-specific: Word and Excel start at 100%; presentations fi
 
 ### Creation policies
 
-| Field                       | Purpose                                         |
-| --------------------------- | ----------------------------------------------- |
-| pluginId                    | Default registered plugin; open can override it |
-| resourcePolicy.maxFileBytes | Source-read limit in bytes                      |
-| resourcePolicy.timeoutMs    | Open-operation timeout in milliseconds          |
-| stylePolicy.mode            | auto (default) or external                      |
-| stylePolicy.nonce           | Host CSP nonce for injected style elements      |
+| Field                       | Purpose                                                           |
+| --------------------------- | ----------------------------------------------------------------- |
+| pluginId                    | Default registered plugin; open can override it                   |
+| resourcePolicy.maxFileBytes | Source-read limit in bytes                                        |
+| resourcePolicy.timeoutMs    | Timeout for source detection and session loading, in milliseconds |
+| stylePolicy.mode            | auto (default) or external                                        |
+| stylePolicy.nonce           | Host CSP nonce for injected style elements                        |
 
 Limits must be positive finite numbers. Unset values add no arbitrary hard file cap; browser memory is still finite.
 
@@ -92,6 +92,10 @@ Framework adapters rebuild the underlying viewer when plugins or creation polici
 ControllerSnapshot.status is idle, detecting, loading, ready, error, cancelled or disposed. Progress includes phase and optional loaded/total. Calculate a ratio only when total is positive; not every phase has a precise percentage.
 
 onReady means preview is available, not that all pagination, resources or progressive parsing is complete. Session state, shell readiness and format capabilities are separate signals. Do not replace readiness with an arbitrary delay.
+
+Viewer getSnapshot, subscribe and onStateChange share presentation state: loading during view loading/mounting, ready after success and error after fatal mount failure. DocumentSession.getSnapshot still describes the parsing session. Recoverable download and toolbar errors remain local feedback.
+
+Adding or removing React downloadOriginal rebuilds the instance and restores the current source; replacing the callback body does not rebuild. Late state from an old instance cannot overwrite the new instance. Destruction attempts all owned cleanup before reporting its first error.
 
 ## Handle methods and lifecycle
 
@@ -174,7 +178,7 @@ Find an action by id and check enabled. Read choices from options; display names
 ## Office plugin options
 
 ```ts | pure
-import { office } from '@filumo/office';
+import { office } from '@filumo/viewer/office';
 const plugins = [
   office({
     worker: 'auto',
@@ -228,9 +232,9 @@ stylePolicy.mode defaults to auto. Shell and view styles load on demand and are 
 Explicit external mode is the exception requiring CSS imports:
 
 ```ts | pure
-import '@filumo/dom/styles.css';
-import '@filumo/image/styles.css';
-import '@filumo/office/styles.css';
+import '@filumo/viewer/dom/styles.css';
+import '@filumo/viewer/image/styles.css';
+import '@filumo/viewer/office/styles.css';
 const viewer = createViewer(container, {
   plugins: [office()],
   stylePolicy: { mode: 'external' },
@@ -256,7 +260,7 @@ CSS must match the package versions. Missing or conflicting group markers fail e
 ## Original export and future editing
 
 ```ts | pure
-import { exportOriginal } from '@filumo/core';
+import { exportOriginal } from '@filumo/viewer/core';
 const session = viewer.getSnapshot().session;
 if (session) {
   const result = await exportOriginal(session.source, session.signal);

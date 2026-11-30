@@ -1,3 +1,5 @@
+import type { OfficeInput } from '../../../io/OfficeInput';
+import { isOfficeRangeInput } from '../../../io/OfficeInput';
 import type { OfficeParseResourcePolicy } from '../../../resource-policy/OfficeResourcePolicy';
 import type { OfficeResourceSource } from '../../../resource-store/types';
 import type {
@@ -14,6 +16,7 @@ import type {
 } from '../../protocol/messages';
 import { OFFICE_PARSER_PROTOCOL_VERSION } from '../../protocol/version';
 import type { ParseProgress } from '../../types';
+import { OfficeSourceBridge } from './OfficeSourceBridge';
 
 let sourceTaskSequence = 0;
 
@@ -108,6 +111,7 @@ export class WorkerSourceClient {
   private disposing = false;
   private disposed = false;
   private disposePromise?: Promise<void>;
+  private sourceBridge?: OfficeSourceBridge;
 
   constructor(
     readonly documentSessionId: string,
@@ -117,13 +121,21 @@ export class WorkerSourceClient {
 
   /** 打开并持有目标 OOXML Source；画像未命中时返回不可用结果。 */
   async openSource(
-    file: File,
+    file: OfficeInput,
     kind: WorkerSourceKind,
     resourcePolicy?: OfficeParseResourcePolicy,
     options: WorkerSourceRequestOptions = {},
   ) {
     await this.ensureReady();
     this.throwIfUnavailable();
+    const input = isOfficeRangeInput(file)
+      ? (this.sourceBridge = new OfficeSourceBridge(
+          file,
+          { taskId: this.taskId, documentSessionId: this.documentSessionId },
+          (message, transfer) =>
+            this.worker?.postMessage(message, transfer ?? []),
+        )).descriptor
+      : file;
     const requestId = this.nextRequestId();
     const result = await this.sendRequest<WorkerSourceOpenResult>(
       {
@@ -134,7 +146,7 @@ export class WorkerSourceClient {
         requestId,
         kind,
         fileName: file.name,
-        file,
+        file: input,
         resourcePolicy,
       },
       options,
@@ -218,6 +230,7 @@ export class WorkerSourceClient {
   dispose() {
     if (this.disposePromise) return this.disposePromise;
     this.disposing = true;
+    this.sourceBridge?.dispose();
     const disposedError = createWorkerSourceError(
       'WORKER_SOURCE_DISPOSED',
       'Worker Source 已释放',
@@ -242,12 +255,14 @@ export class WorkerSourceClient {
           requestId,
         };
         worker.postMessage(message);
+        let graceTimer: ReturnType<typeof setTimeout> | undefined;
         await Promise.race([
           acknowledged,
           new Promise<void>((resolve) => {
-            setTimeout(resolve, SOURCE_DISPOSE_GRACE_MS);
+            graceTimer = setTimeout(resolve, SOURCE_DISPOSE_GRACE_MS);
           }),
         ]);
+        if (graceTimer !== undefined) clearTimeout(graceTimer);
       }
       this.cleanupWorker();
       this.rejectPending(disposedError);
@@ -367,7 +382,19 @@ export class WorkerSourceClient {
     event: MessageEvent<WorkerToMainMessage>,
   ) => {
     const message = event.data;
-    if (message.version !== OFFICE_PARSER_PROTOCOL_VERSION) return;
+    if (message.version !== OFFICE_PARSER_PROTOCOL_VERSION) {
+      if (message.type === 'worker-ready' && this.rejectReady) {
+        const error = createWorkerSourceError(
+          'WORKER_STARTUP_FAILED',
+          'Office Source Worker 协议版本不匹配',
+        );
+        this.terminalError = error;
+        this.rejectReady(error);
+        this.rejectPending(error);
+        this.cleanupWorker();
+      }
+      return;
+    }
     if (message.type === 'worker-ready') {
       if (this.readyTimeoutId !== undefined) clearTimeout(this.readyTimeoutId);
       this.resolveReady?.();
@@ -381,6 +408,7 @@ export class WorkerSourceClient {
     ) {
       return;
     }
+    if (this.sourceBridge?.handle(message)) return;
     if (message.type === 'source-update') {
       const source = this.hydrateValue(message.source) as WorkerSourceState;
       this.updateListeners.forEach((listener) => listener(source));
@@ -452,6 +480,8 @@ export class WorkerSourceClient {
   }
 
   private cleanupWorker() {
+    this.sourceBridge?.dispose();
+    this.sourceBridge = undefined;
     if (this.readyTimeoutId !== undefined) clearTimeout(this.readyTimeoutId);
     this.readyTimeoutId = undefined;
     this.worker?.removeEventListener('message', this.handleMessage);

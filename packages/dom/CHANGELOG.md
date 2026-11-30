@@ -1,5 +1,13 @@
 # @filumo/dom
 
+## 0.1.2
+
+### Patch Changes
+
+- 修复查看器挂载与公开状态不一致、状态回调重入及父子资源清理被异常中断的问题；保持快照、错误回调和打开结果一致。
+- Updated dependencies
+  - @filumo/core@0.1.2
+
 ## 0.1.1
 
 ### Minor Changes

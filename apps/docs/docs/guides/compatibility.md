@@ -16,12 +16,12 @@ toc: content
 
 This documentation follows repository source; published versions are listed per package on npm. Source capabilities and dependency declarations are not a claim of completed browser acceptance for the current version.
 
-| Host              | Declared range                 | Adapter       |
-| ----------------- | ------------------------------ | ------------- |
-| React             | >=18 <20                       | @filumo/react |
-| Vue 3             | >=3.3 <4                       | @filumo/vue   |
-| Vue 2             | ^2.6.14 or ^2.7.16             | @filumo/vue2  |
-| Native JavaScript | ESM and DOM in modern browsers | @filumo/dom   |
+| Host              | Declared range                 | Adapter              |
+| ----------------- | ------------------------------ | -------------------- |
+| React             | >=18 <20                       | @filumo/viewer/react |
+| Vue 3             | >=3.3 <4                       | @filumo/viewer/vue   |
+| Vue 2             | ^2.6.14 or ^2.7.16             | @filumo/viewer/vue2  |
+| Native JavaScript | ESM and DOM in modern browsers | @filumo/viewer/dom   |
 
 The workspace uses pinned pnpm; consumer projects may choose their own manager. Format packages do not depend on React/Vue. React/Ant Design used by the private documentation app are not required by native or Vue consumers.
 
@@ -42,6 +42,8 @@ Release readiness needs build, type, unit, isolated-consumer and real-browser ev
 | Large scans, other browsers and SSR | Target-environment acceptance required; unexecuted checks are not passed |
 
 [Workflow records](https://github.com/gyxing/filumo-viewer/actions) identify the tested commit and environment.
+
+Remote lazy reading covers the declared OOXML families and variants when the source supplies reliable ranges. DOC/XLS/PPT/WPS retain full-input adaptation, and local File/Blob sources keep their strategy. Range access does not guarantee a fixed byte count for every first page.
 
 ## Ten format plugins
 

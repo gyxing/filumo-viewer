@@ -1,6 +1,6 @@
 {
   "name": "@filumo/viewer",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Unified Filumo package with independent DOM, React, Vue and format entries, lazy-loaded engines and self-contained resources.",
   "keywords": [
     "filumo",

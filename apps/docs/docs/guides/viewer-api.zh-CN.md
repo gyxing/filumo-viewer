@@ -71,7 +71,7 @@ Vue 接收相同的前三项，通过模板 ref 获取方法。原生 createView
 | --------------------------- | ----------------------------------------- |
 | pluginId                    | 默认选择已注册插件；open 的同名参数可覆盖 |
 | resourcePolicy.maxFileBytes | 通用来源读取大小限制，单位字节            |
-| resourcePolicy.timeoutMs    | 当前打开流程的超时限制，单位毫秒          |
+| resourcePolicy.timeoutMs    | 来源识别与会话加载的超时限制，单位毫秒    |
 | stylePolicy.mode            | auto（默认）或 external                   |
 | stylePolicy.nonce           | 自动注入 style 标签的宿主 CSP nonce       |
 
@@ -92,6 +92,10 @@ Vue 接收相同的前三项，通过模板 ref 获取方法。原生 createView
 ControllerSnapshot.status 为 idle、detecting、loading、ready、error、cancelled、disposed。progress 含 phase、可选 loaded/total；仅当 total 大于零时计算比例，不假定所有阶段都有精确百分比。
 
 onReady 表示可以预览，不等于所有长文档分页、资源和渐进解析均已完成。会话状态、外壳就绪、格式能力属于不同层次，不能用固定延时替代就绪事件。
+
+查看器 getSnapshot、subscribe 和 onStateChange 使用同一份展示状态：视图加载和挂载期间保持 loading，成功后 ready，致命挂载失败时 error。DocumentSession.getSnapshot 仍描述解析会话。下载和工具栏等可恢复操作错误保留局部反馈。
+
+React 增删 downloadOriginal 回调时会重建并恢复当前 source；仅更换回调函数内容不会重建。旧实例的迟到状态不会覆盖新实例。销毁会尝试全部资源清理，最后才交付首个清理异常。
 
 ## 实例方法与生命周期
 
@@ -164,7 +168,7 @@ Office 工具栏按文档内容显示专属操作：Word 显示实际存在的�
 ## Office 插件配置
 
 ```ts | pure
-import { office } from '@filumo/office';
+import { office } from '@filumo/viewer/office';
 const plugins = [
   office({
     worker: 'auto',
@@ -218,9 +222,9 @@ const plugins = [
 只有宿主主动选择 external 时才需要手动加载：
 
 ```ts | pure
-import '@filumo/dom/styles.css';
-import '@filumo/image/styles.css';
-import '@filumo/office/styles.css';
+import '@filumo/viewer/dom/styles.css';
+import '@filumo/viewer/image/styles.css';
+import '@filumo/viewer/office/styles.css';
 const viewer = createViewer(container, {
   plugins: [office()],
   stylePolicy: { mode: 'external' },
@@ -258,7 +262,7 @@ CSS 必须匹配包版本；external 缺少匹配标记或同组多版本冲突�
 ## 原件导出与后续编辑
 
 ```ts | pure
-import { exportOriginal } from '@filumo/core';
+import { exportOriginal } from '@filumo/viewer/core';
 const session = viewer.getSnapshot().session;
 if (session) {
   const result = await exportOriginal(session.source, session.signal);

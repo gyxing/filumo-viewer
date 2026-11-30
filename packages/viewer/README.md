@@ -10,7 +10,7 @@ Standard lazy-loaded Filumo plugin preset for Office, PDF, images, text, Markdow
 
 A unified distribution with independent DOM, React, Vue 3, Vue 2 and format entries. Hosts install one Filumo package and select their framework and formats through subpath imports.
 
-This documentation covers **0.1.1**. The commands below describe consumption after publication to npm. When using this source workspace, build the packages first as described in the integration guide.
+This documentation covers **0.1.2**. The commands below describe consumption after publication to npm. When using this source workspace, build the packages first as described in the integration guide.
 
 ## Features
 
@@ -95,15 +95,15 @@ const plugins = [
 ];
 ```
 
-Pass plugins to DOM or an adapter component. The standard pdf() instance uses bundled resources. In the example above, selecting a custom assetsBaseUrl makes the host responsible for deploying that external directory. Install individual packages when only some formats are needed.
+Pass plugins to DOM or an adapter component. The standard pdf() instance uses bundled resources. In the example above, selecting a custom assetsBaseUrl makes the host responsible for deploying that external directory. Register only the required format subentries to limit production output. Independently versioned packages remain an alternative.
 
 ## Styles and resources
 
 Each format uses automatic styles by default. External mode loads styles.css from DOM, Office, Text, JSON, Markdown, Image, PDF, CSV, XML, Code and Archive. There is no @filumo/viewer/styles.css entry.
 
-In external mode, declare packages whose styles are imported as direct dependencies instead of relying on hoisting. Default auto integration does not require separately installing each format solely for stylesheet imports.
+For external styles, use public subentries such as @filumo/viewer/dom/styles.css and @filumo/viewer/office/styles.css; Office image overlays also need @filumo/viewer/image/styles.css. Only standalone-package integration needs separate direct dependencies for imported styles.
 
-Preserve each package's worker.js and worker-chunks relative structure. PDF includes matching engine, fonts, CMaps, WASM, ICC and text-layer styles; external overrides are optional advanced configuration. This package provides no editing, saving, OCR or conversion and does not export createViewer, which comes from DOM.
+Preserve each package's worker.js and worker-chunks relative structure. PDF includes matching engine, fonts, CMaps, WASM, ICC and text-layer styles; external overrides are optional advanced configuration. This package provides no editing, saving, OCR or conversion. Import createViewer from @filumo/viewer/dom and components from the corresponding framework subentry.
 
 ## Inputs and runtime environment
 
@@ -113,9 +113,16 @@ Packages are published as ESM with TypeScript declarations and no CommonJS requi
 
 ## Public entries
 
-| Public entry     | Purpose                                                  |
-| ---------------- | -------------------------------------------------------- |
-| `@filumo/viewer` | Read-only standardPlugins array and ten format factories |
+| Public entry                 | Purpose                                                  |
+| ---------------------------- | -------------------------------------------------------- |
+| `@filumo/viewer`             | Read-only standardPlugins array and ten format factories |
+| `@filumo/viewer/dom`         | Native createViewer and handle types                     |
+| `@filumo/viewer/react`       | React DocumentViewer and framework icon types            |
+| `@filumo/viewer/vue`         | Vue 3 DocumentViewer                                     |
+| `@filumo/viewer/vue2`        | Vue 2 DocumentViewer                                     |
+| `@filumo/viewer/office`      | Office factory and public types                          |
+| `@filumo/viewer/pdf`         | PDF factory and public types                             |
+| `@filumo/viewer/archive/zip` | ZIP-only plugin entry                                    |
 
 Unlisted internal paths are not stable public APIs. Standalone format packages do not depend on React/Vue adapters; install only the formats and adapter your host needs.
 
@@ -176,3 +183,9 @@ Public module subpaths retain their names under the module prefix, including `@f
 The root standardPlugins export enables the complete preset. Select explicit subpaths for format-limited production builds. The npm package contains optional format files and third-party dependencies, while production output follows actual imports and asset references. Umi/Webpack can consume static subpaths with existing lazy loading. MFSU cache and React identity remain host integration concerns.
 
 Build with `node scripts/build/packages.mjs viewer`. For focused installed-tarball verification run `node scripts/testing/check-unified-viewer.mjs react`. Additional named fixtures are pdf, vue3 and vue2.
+
+## Remote Office range reading
+
+Remote DOCX/DOCM/DOTX, XLSX/XLSM/XLTX and PPTX/PPTM/POTX use reliable range sources to read the required container directory and content. Main-thread and Worker paths share source authentication and caching. HTTP GET sources need valid 206 responses and readable Content-Range/ETag headers; a 200 response is reused for one full read. Legacy binary Office formats retain their existing path, and local files keep their current strategy.
+
+The viewer snapshot and onStateChange publish ready only after view mounting, or error when mounting fails. Pagination and resources may continue progressively. Deploy an external Office Worker from the same build as the main package.

@@ -22,11 +22,13 @@ Worker 策略按格式区分；Code 的高亮依赖 Worker，关闭时仍保留�
 | `media`               | `false \| OfficeMediaOptions`                                                                                                                                               | 可选；外部媒体默认禁止，可设置 false                           |
 | `onWarning`           | `(warning: OfficeWarning) => void`                                                                                                                                          | 可选；OfficeWarning 降级提示                                   |
 | `onHyperlinkActivate` | `(event: OfficeHyperlinkActivateEvent) => void`                                                                                                                             | OfficeHyperlinkActivateEvent；可用 preventDefault() 接管导航。 |
-| `worker`              | `'auto' \| 'always' \| 'never'`                                                                                                                                             | auto；Code 无 Worker 时保留原文而不在主线程着色                |
+| `worker`              | `'auto' \| 'always' \| 'never'`                                                                                                                                             | auto；仅启动失败回退主线程，always 要求 Worker 可用            |
 | `workerFactory`       | `() => Worker`                                                                                                                                                              | 未指定；使用包内 ESM Worker                                    |
 | `resourcePolicy`      | `{ maxFileBytes?: number; timeoutMs?: number; maxArchiveEntries?: number; maxArchiveEntryBytes?: number; maxArchiveInflatedBytes?: number; maxCompressionRatio?: number; }` | 可选；Office 压缩包与解析预算，区别于通用读取策略              |
 
 [本包 README 与公开类型](https://github.com/gyxing/filumo-viewer/tree/master/packages/office#readme)
+
+远程 OOXML 支持区间来源。onHyperlinkActivate 的 event.file 保持真实 File 契约；仅安装该回调并点击链接时才可能按需读取完整原件，首次预览及普通链接导航不因此物化全文。DOCX 内嵌字体仍按所需条目读取。
 
 ## image · @filumo/image
 
@@ -141,16 +143,16 @@ Worker 策略按格式区分；Code 的高亮依赖 Worker，关闭时仍保留�
 
 `html` 配置 HTML/HTM 阅读：initialMode 默认 source，baseUrl/resolveResource 显式解析图片。首次进入阅读才加载，最多处理 2 Mi 字符，失败保留源码。
 
-| 字段                 | 类型                            | 默认值/行为                                     |
-| -------------------- | ------------------------------- | ----------------------------------------------- |
-| `html` | `CodeOptions['html']` | initialMode 默认 source；baseUrl/resolveResource 显式解析 HTML 资源 |
-| `encoding`           | `TextEncoding`                  | auto：BOM、来源声明与内容识别                   |
-| `worker`             | `'auto' \| 'always' \| 'never'` | auto；Code 无 Worker 时保留原文而不在主线程着色 |
-| `workerFactory`      | `() => TaskWorker`              | 未指定；使用包内 ESM Worker                     |
-| `language`           | `CodeLanguage \| 'auto'`        | auto；按文件身份选择，可手动指定 CodeLanguage   |
-| `maxHighlightChars`  | `number`                        | 262144 UTF-16 code units                        |
-| `maxHighlightRanges` | `number`                        | 100000 个装饰区间                               |
-| `highlightTimeout`   | `number`                        | 5000 ms                                         |
+| 字段                 | 类型                            | 默认值/行为                                                         |
+| -------------------- | ------------------------------- | ------------------------------------------------------------------- |
+| `html`               | `CodeOptions['html']`           | initialMode 默认 source；baseUrl/resolveResource 显式解析 HTML 资源 |
+| `encoding`           | `TextEncoding`                  | auto：BOM、来源声明与内容识别                                       |
+| `worker`             | `'auto' \| 'always' \| 'never'` | auto；Code 无 Worker 时保留原文而不在主线程着色                     |
+| `workerFactory`      | `() => TaskWorker`              | 未指定；使用包内 ESM Worker                                         |
+| `language`           | `CodeLanguage \| 'auto'`        | auto；按文件身份选择，可手动指定 CodeLanguage                       |
+| `maxHighlightChars`  | `number`                        | 262144 UTF-16 code units                                            |
+| `maxHighlightRanges` | `number`                        | 100000 个装饰区间                                                   |
+| `highlightTimeout`   | `number`                        | 5000 ms                                                             |
 
 [本包 README 与公开类型](https://github.com/gyxing/filumo-viewer/tree/master/packages/code#readme)
 

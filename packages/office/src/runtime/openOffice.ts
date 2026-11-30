@@ -13,8 +13,8 @@ import type {
 import { createOfficeDocumentSession } from '../engine/session/OfficeDocumentSession';
 import type { OfficeOptions } from '../options';
 import { createOfficeInteractions } from './createOfficeInteractions';
-import { readOfficeFile } from './readOfficeFile';
 import type { OfficeInteractionPort } from './interactionTypes';
+import { prepareOfficeInput } from './prepareOfficeInput';
 import { getOfficeDocumentInfo } from './previewMetadata';
 import type { OfficeRuntimeData } from './types';
 
@@ -24,14 +24,22 @@ export async function openOffice(
   context: OpenContext,
   options: OfficeOptions,
 ): Promise<DocumentSession> {
-  const file = await readOfficeFile(source, context.signal);
+  const resourcePolicy = {
+    ...context.resourcePolicy,
+    ...options.resourcePolicy,
+  };
+  const input = await prepareOfficeInput(
+    source,
+    context.signal,
+    resourcePolicy,
+  );
   const legacySession = createOfficeDocumentSession();
   const parser = createOfficeFileViewerParseSession(
-    file,
+    input,
     {
       worker: options.worker ?? 'auto',
       workerFactory: options.workerFactory,
-      resourcePolicy: { ...context.resourcePolicy, ...options.resourcePolicy },
+      resourcePolicy,
     },
     legacySession,
   );
@@ -118,7 +126,7 @@ export async function openOffice(
       source,
       format: current!.previewKind,
       partialReady: true,
-      data: { file, preview: current!, interactions, options },
+      data: { input, preview: current!, interactions, options },
       dispose,
     });
     return session;

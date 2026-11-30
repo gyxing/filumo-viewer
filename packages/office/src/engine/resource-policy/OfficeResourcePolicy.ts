@@ -49,3 +49,20 @@ export function validateOfficeResourcePolicy(
     }
   }
 }
+
+/** 在来源、容器探测和解析入口统一执行真实文件大小限制。 */
+export function assertOfficeFileSize(
+  size: number | undefined,
+  policy?: OfficeParseResourcePolicy,
+): void {
+  if (
+    size !== undefined &&
+    policy?.maxFileBytes !== undefined &&
+    size > policy.maxFileBytes
+  )
+    throw new OfficeResourceLimitError(
+      'FILE_SIZE_LIMIT_EXCEEDED',
+      'Office 文件大小超过宿主配置的上限',
+      { limit: policy.maxFileBytes, actual: size },
+    );
+}

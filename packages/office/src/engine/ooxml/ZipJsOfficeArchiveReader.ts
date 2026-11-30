@@ -388,13 +388,21 @@ export async function createZipJsOfficeArchiveReader(
   resourcePolicy?: OfficeArchiveResourcePolicy,
 ) {
   throwIfAborted(signal);
-  const zipReader = isBlobInput(input)
-    ? new zipModule.ZipReader(new zipModule.BlobReader(input))
-    : new zipModule.ZipReader(
-        new zipModule.Uint8ArrayReader(
-          input instanceof Uint8Array ? input : new Uint8Array(input),
-        ),
-      );
+  let zipInput;
+  if (isBlobInput(input)) zipInput = new zipModule.BlobReader(input);
+  else if ('read' in input) {
+    // ZIP Reader 只请求实际条目区间；关闭归档不销毁根文档来源。
+    const reader = new zipModule.Reader(undefined);
+    reader.size = input.size;
+    // zip.js 会使用 slice().buffer 读取目录，转换为原生 Uint8Array，避免 Buffer 子视图暴露整个底层池。
+    reader.readUint8Array = async (offset: number, length: number) =>
+      Uint8Array.from(await input.read(offset, length, signal));
+    zipInput = reader;
+  } else
+    zipInput = new zipModule.Uint8ArrayReader(
+      input instanceof Uint8Array ? input : new Uint8Array(input),
+    );
+  const zipReader = new zipModule.ZipReader(zipInput);
 
   try {
     const entries = await zipReader.getEntries();

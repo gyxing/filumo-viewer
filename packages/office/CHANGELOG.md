@@ -1,5 +1,15 @@
 # @filumo/office
 
+## 0.1.2
+
+### Patch Changes
+
+- 支持远程 OOXML 的主线程与 Worker 区间读取，复用鉴权和缓存，保留来源错误与原件下载语义；修复匿名 ZIP 误识别，保持字体和链接事件兼容。Office Worker 需与主包来自同一构建，内部协议升级为 8。
+- Updated dependencies
+- Updated dependencies
+  - @filumo/core@0.1.2
+  - @filumo/dom@0.1.2
+
 ## 0.1.1
 
 ### Patch Changes

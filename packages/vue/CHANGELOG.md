@@ -1,5 +1,15 @@
 # @filumo/vue
 
+## 0.1.2
+
+### Patch Changes
+
+- 隔离 Vue 3 查看器旧实例迟到的状态、能力、错误和就绪回调，保持配置重建期间的实例归属正确。
+- Updated dependencies
+- Updated dependencies
+  - @filumo/core@0.1.2
+  - @filumo/dom@0.1.2
+
 ## 0.1.1
 
 ### Minor Changes

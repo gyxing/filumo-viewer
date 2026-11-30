@@ -1,4 +1,4 @@
-import { gzipSync } from 'node:zlib';
+import { deflateRawSync, gzipSync } from 'node:zlib';
 /** 小型确定性归档用于回归，测试不需要安装压缩命令或联网生成。 */
 export function tarFixture(
   files = {
@@ -49,23 +49,27 @@ export function crc32(bytes) {
   }
   return (crc ^ 0xffffffff) >>> 0;
 }
+/** 生成存储或 DEFLATE 压缩的 ZIP，让 Office 回归覆盖实际压缩条目。 */
 export function zipFixture(
   files = { 'docs/readme.txt': 'Hello Filumo', 'data.json': '{"ok":true}' },
+  deflate = false,
 ) {
   const local = [],
     central = [];
   let offset = 0;
   for (const [path, value] of Object.entries(files)) {
     const name = Buffer.from(path),
-      body = Buffer.from(value),
-      crc = crc32(body),
+      plain = Buffer.from(value),
+      body = deflate ? deflateRawSync(plain) : plain,
+      crc = crc32(plain),
       header = Buffer.alloc(30);
     header.writeUInt32LE(0x04034b50);
     header.writeUInt16LE(20, 4);
     header.writeUInt16LE(0x800, 6);
+    header.writeUInt16LE(deflate ? 8 : 0, 8);
     header.writeUInt32LE(crc, 14);
     header.writeUInt32LE(body.length, 18);
-    header.writeUInt32LE(body.length, 22);
+    header.writeUInt32LE(plain.length, 22);
     header.writeUInt16LE(name.length, 26);
     local.push(header, name, body);
     const record = Buffer.alloc(46);
@@ -73,9 +77,10 @@ export function zipFixture(
     record.writeUInt16LE(20, 4);
     record.writeUInt16LE(20, 6);
     record.writeUInt16LE(0x800, 8);
+    record.writeUInt16LE(deflate ? 8 : 0, 10);
     record.writeUInt32LE(crc, 16);
     record.writeUInt32LE(body.length, 20);
-    record.writeUInt32LE(body.length, 24);
+    record.writeUInt32LE(plain.length, 24);
     record.writeUInt16LE(name.length, 28);
     record.writeUInt32LE(offset, 42);
     central.push(record, name);

@@ -41,6 +41,7 @@ export const DocumentViewer = forwardRef<ViewerHandle, DocumentViewerProps>(
     const listeners = useRef(new Set<() => void>());
     const capabilityListeners = useRef(new Set<() => void>());
     const latest = useRef(props);
+    const instanceGeneration = useRef(0);
     const icons = useToolbarIcons();
     // 只有提交后的 props 才能被已挂载查看器观察，丢弃的并发渲染不能替换回调。
     useLayoutEffect(() => {
@@ -86,6 +87,8 @@ export const DocumentViewer = forwardRef<ViewerHandle, DocumentViewerProps>(
     );
     useEffect(() => {
       if (!host.current) return;
+      const task = ++instanceGeneration.current;
+      const current = () => task === instanceGeneration.current;
       const instance = createViewer(host.current, {
         ...icons.convert(latest.current.options ?? {}),
         plugins: props.plugins,
@@ -95,19 +98,26 @@ export const DocumentViewer = forwardRef<ViewerHandle, DocumentViewerProps>(
               latest.current.downloadOriginal?.(source, signal) ??
               Promise.reject(new Error('原件下载处理器已移除'))
           : undefined,
-        onReady: (session) => latest.current.onReady?.(session),
+        onReady: (session) => {
+          if (current()) latest.current.onReady?.(session);
+        },
         onCapabilitiesChange: (capabilities) => {
+          if (!current()) return;
           notify(capabilityListeners.current);
           latest.current.onCapabilitiesChange?.(capabilities);
         },
-        onError: (error) => latest.current.onError?.(error),
+        onError: (error) => {
+          if (current()) latest.current.onError?.(error);
+        },
         onStateChange: (state) => {
+          if (!current()) return;
           notify(listeners.current);
           latest.current.onStateChange?.(state);
         },
       });
       viewer.current = instance;
       return () => {
+        instanceGeneration.current++;
         viewer.current = undefined;
         void instance
           .destroy()
@@ -120,7 +130,12 @@ export const DocumentViewer = forwardRef<ViewerHandle, DocumentViewerProps>(
           ?.open(props.source)
           .catch(() => undefined);
       }
-    }, [props.source, props.plugins, configurationKey]);
+    }, [
+      props.source,
+      props.plugins,
+      configurationKey,
+      Boolean(props.downloadOriginal),
+    ]);
     useEffect(() => {
       viewer.current?.update(icons.convert(props.options ?? {}));
     }, [props.options]);

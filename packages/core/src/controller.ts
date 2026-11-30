@@ -92,31 +92,44 @@ export function createDocumentController(options: ControllerOptions) {
         const metadata = () =>
           JSON.stringify([currentSource.name, currentSource.mimeType]);
         let detectedMetadata = '';
+        let metadataReordered = false;
         const detectRegular = async () => {
-          detectedMetadata = metadata();
-          const extension = currentSource.name
-            ?.toLowerCase()
-            .match(/\.[^.]+$/)?.[0];
-          const candidates = plugins.filter(
-            (plugin) =>
-              (extension && plugin.extensions.includes(extension)) ||
-              (currentSource.mimeType &&
-                plugin.mimeTypes.includes(
-                  currentSource.mimeType.split(';')[0],
-                )),
-          );
-          // 元数据仅用于排序，未知名称仍允许已注册描述符探测，不提前加载驱动。
-          for (const candidate of [
-            ...candidates,
-            ...plugins.filter((plugin) => !candidates.includes(plugin)),
-          ]) {
-            const matched = await waitForSource(
-              candidate.detect(currentSource, abort.signal),
-              abort.signal,
+          // 最多因读取后新增的元数据重排一次，避免自定义来源反复变动导致死循环。
+          for (let pass = 0; pass < 2; pass++) {
+            detectedMetadata = metadata();
+            const extension = currentSource.name
+              ?.toLowerCase()
+              .match(/\.[^.]+$/)?.[0];
+            const mime = currentSource.mimeType
+              ?.split(';')[0]
+              .trim()
+              .toLowerCase();
+            const extensionMatch = (plugin: DocumentPlugin) =>
+              Boolean(extension && plugin.extensions.includes(extension));
+            // 明确后缀优先，其他来源先按探测优先级确认容器，MIME 只用于同级排序。
+            const candidates = [...plugins].sort(
+              (left, right) =>
+                Number(extensionMatch(right)) - Number(extensionMatch(left)) ||
+                (right.priority ?? 0) - (left.priority ?? 0) ||
+                Number(Boolean(mime && right.mimeTypes.includes(mime))) -
+                  Number(Boolean(mime && left.mimeTypes.includes(mime))),
             );
-            throwIfAborted(abort.signal);
-            if (generation !== task || disposed) throw abortError();
-            if (matched) return candidate;
+            let restart = false;
+            for (const candidate of candidates) {
+              const matched = await waitForSource(
+                candidate.detect(currentSource, abort.signal),
+                abort.signal,
+              );
+              throwIfAborted(abort.signal);
+              if (generation !== task || disposed) throw abortError();
+              if (!metadataReordered && metadata() !== detectedMetadata) {
+                metadataReordered = true;
+                restart = true;
+                break;
+              }
+              if (matched) return candidate;
+            }
+            if (!restart) return undefined;
           }
           return undefined;
         };
@@ -127,9 +140,6 @@ export function createDocumentController(options: ControllerOptions) {
         if (pluginId && !selected)
           throw new FilumoError('UNKNOWN_PLUGIN', '未注册的插件：' + pluginId);
         if (!selected) selected = await detectRegular();
-        // 读取后才可能获得远程 MIME；元数据变化时先给专用插件重新判断的机会。
-        if (!selected && !pluginId && metadata() !== detectedMetadata)
-          selected = await detectRegular();
         // 兜底必须晚于所有常规探测；显式选择插件和已匹配驱动的错误均不进入此阶段。
         if (!selected && !pluginId)
           for (const candidate of plugins) {
@@ -144,7 +154,8 @@ export function createDocumentController(options: ControllerOptions) {
             );
             throwIfAborted(abort.signal);
             if (generation !== task || disposed) throw abortError();
-            if (metadata() !== detectedMetadata) {
+            if (!metadataReordered && metadata() !== detectedMetadata) {
+              metadataReordered = true;
               selected = await detectRegular();
               if (selected) break;
             }

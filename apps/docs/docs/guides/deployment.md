@@ -26,8 +26,8 @@ Webpack 5 understands new Worker(new URL(..., import.meta.url)). Keep the packag
 ## Authentication and remote files
 
 ```ts | pure
-import { createViewer } from '@filumo/dom';
-import { pdf } from '@filumo/pdf';
+import { createViewer } from '@filumo/viewer/dom';
+import { pdf } from '@filumo/viewer/pdf';
 export async function mountPrivatePdf(container: HTMLElement, url: string) {
   const viewer = createViewer(container, {
     plugins: [pdf()],
@@ -49,12 +49,16 @@ The server must allow the actual application origin and credentials. Do not use 
 
 Efficient remote reading requires real 206 responses and valid Content-Range. Expose the response metadata needed by the browser: Content-Range, Accept-Ranges, ETag and Last-Modified. Preserve authentication on both the initial request and later ranges. Unsupported Range falls back to full reading; a method named readRange alone does not prove bandwidth savings.
 
+## Office range reading
+
+Remote OOXML reuses the GET/206 source capability. Prefix-only readRange does not establish efficient random access. Unsupported ranges reuse the 200 response; authentication failures, short reads, invalid ranges and changed file versions remain errors without full-download replay. The main thread retains authentication and caching while the Worker requests bytes. External Office Workers must match the main build; auto falls back only after startup failure, while always does not fall back.
+
 ## Markdown images and links
 
 Local File sources have no usable adjacent-file URL. Supply an explicit base or resource map.
 
 ```ts | pure
-import { markdown } from '@filumo/markdown';
+import { markdown } from '@filumo/viewer/markdown';
 const resources = new Map([['./diagram.png', '/api/images/42']]);
 const plugin = markdown({
   baseUrl: document.baseURI,
@@ -69,7 +73,7 @@ An undefined result blocks that resource; it does not fall back to the original 
 
 ## Styles and CSP
 
-Auto mode uses the host nonce for style elements. External mode requires direct installation and imports of DOM and active-format styles.css; Office image overlays additionally need Image CSS. Dynamic document positioning still uses style attributes, so coordinate style-src-attr with the host policy. Do not disable the site CSP to hide a styling problem.
+Auto mode uses the host nonce for style elements. Unified external styles use @filumo/viewer/dom/styles.css and active-format subentries; Office overlays also need @filumo/viewer/image/styles.css. Standalone-package mode imports the corresponding package styles. Dynamic document positioning still uses style attributes, so coordinate style-src-attr with the host policy. Do not disable the site CSP to hide a styling problem.
 
 ## Client rendering and verification
 

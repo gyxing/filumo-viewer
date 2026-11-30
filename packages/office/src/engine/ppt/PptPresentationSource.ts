@@ -1,15 +1,16 @@
 import { createContentStore } from '../content-store/createContentStore';
 import type { OfficeContentStore } from '../content-store/types';
+import { isOfficeRangeInput } from '../io/OfficeInput';
 import type { OfficeSourcePreviewFactory } from '../parsing/formatParserRegistry';
-import {
-  getPresentationSlideWeight,
-  type PresentationPerformanceProfile,
-} from '../presentation/presentationPerformance';
 import { PresentationSearchProvider } from '../presentation/PresentationSearchProvider';
 import {
   createPresentationAbortError,
   throwIfPresentationAborted,
 } from '../presentation/PresentationSource';
+import {
+  getPresentationSlideWeight,
+  type PresentationPerformanceProfile,
+} from '../presentation/presentationPerformance';
 import type {
   PresentationSlideDescriptor,
   PresentationSource,
@@ -336,6 +337,8 @@ export const tryCreatePptSourcePreview: OfficeSourcePreviewFactory = async (
   file,
   { documentSession, emitProgress, emitPartial },
 ) => {
+  // 旧二进制格式继续使用真实 File，区间输入仅用于已迁移的 OOXML。
+  if (isOfficeRangeInput(file)) return undefined;
   emitProgress({
     stage: 'container',
     percent: 0.02,

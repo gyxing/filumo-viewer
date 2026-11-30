@@ -20,13 +20,13 @@ The [complete format list](https://gyxing.github.io/filumo-viewer/docs/guides/co
 ## Install and preview
 
 ```sh
-npm install @filumo/react @filumo/viewer
+npm install @filumo/viewer
 # 或使用 pnpm
-pnpm add @filumo/react @filumo/viewer
+pnpm add @filumo/viewer
 ```
 
 ```tsx
-import { DocumentViewer } from '@filumo/react';
+import { DocumentViewer } from '@filumo/viewer/react';
 import { standardPlugins } from '@filumo/viewer';
 export function Preview({ file }: { file?: File }) {
   return (
@@ -108,3 +108,9 @@ See the [development guide](https://gyxing.github.io/filumo-viewer/docs/guides/t
 - [Viewer API](https://gyxing.github.io/filumo-viewer/docs/guides/viewer-api) and [plugin options](https://gyxing.github.io/filumo-viewer/docs/guides/plugin-api)
 - [CHANGELOG](./CHANGELOG.md), [contributing](./CONTRIBUTING.md) and [security](./SECURITY.md)
 - [Issues](https://github.com/gyxing/filumo-viewer/issues) · [MIT license](./LICENSE)
+
+## Remote Office range reading
+
+Remote DOCX/DOCM/DOTX, XLSX/XLSM/XLTX and PPTX/PPTM/POTX use reliable range sources to read the required container directory and content. Main-thread and Worker paths share source authentication and caching. HTTP GET sources need valid 206 responses and readable Content-Range/ETag headers; a 200 response is reused for one full read. Legacy binary Office formats retain their existing path, and local files keep their current strategy.
+
+The viewer snapshot and onStateChange publish ready only after view mounting, or error when mounting fails. Pagination and resources may continue progressively. Deploy an external Office Worker from the same build as the main package.

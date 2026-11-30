@@ -19,7 +19,25 @@ import {
   toolbarConfigurationKey,
 } from './shell/toolbarCapabilities';
 import { useStyles as acquireStyles } from './styles';
+import { createViewerState } from './viewerState';
 import { waitForView } from './waitForView';
+
+/** 每项清理都必须尝试，保留首个错误供调用方处理。 */
+async function settleCleanup(
+  steps: (() => void | Promise<void>)[],
+): Promise<void> {
+  let failure: unknown;
+  let failed = false;
+  for (const step of steps) {
+    try {
+      await step();
+    } catch (error) {
+      if (!failed) failure = error;
+      failed = true;
+    }
+  }
+  if (failed) throw failure;
+}
 
 /** 创建独立预览器；格式能力由插件提供，外壳只负责通用展示和生命周期。 */
 export function createViewer(
@@ -38,6 +56,8 @@ export function createViewer(
     resourcePolicy: options.resourcePolicy,
     pluginId: options.pluginId,
   });
+  const viewerState = createViewerState();
+  let acceptsCore = true;
   const releaseStyles = acquireStyles('dom', document, options.stylePolicy);
   const root = document.createElement('section');
   root.className = 'filumo-viewer';
@@ -128,15 +148,23 @@ export function createViewer(
   const report = (cause: unknown) => {
     if (disposed) return;
     const error = cause instanceof Error ? cause : new Error(String(cause));
-    status.hidden = false;
-    renderStatus(
-      'error',
-      viewOptions.locale === 'en-US',
-      lastInput !== undefined,
-      controller.getSnapshot().status === 'ready',
-      error,
-      viewOptions.toolbarVisibility?.open !== false,
-    );
+    if (viewerState.getSnapshot().status === 'error') {
+      status.hidden = false;
+      renderStatus(
+        'error',
+        viewOptions.locale === 'en-US',
+        lastInput !== undefined,
+        false,
+        error,
+        viewOptions.toolbarVisibility?.open !== false,
+      );
+    } else {
+      downloadNotice.update(
+        ++downloadNoticeId,
+        error.message,
+        viewOptions.locale,
+      );
+    }
     try {
       options.onError?.(error);
     } catch {
@@ -165,8 +193,8 @@ export function createViewer(
     download,
     root,
     () => ({
-      session: controller.getSnapshot().session,
-      ready: controller.getSnapshot().status === 'ready' && !!view,
+      session: viewerState.getSnapshot().session,
+      ready: viewerState.getSnapshot().status === 'ready' && !!view,
       active,
       locale: viewOptions.locale,
       showDownload: viewOptions.toolbarVisibility?.download,
@@ -196,7 +224,7 @@ export function createViewer(
   let boundShellKey: string | undefined;
   let boundDownloadStateKey: string | undefined;
   function updateBindings(force = false) {
-    const available = controller.getSnapshot().status === 'ready' && active;
+    const available = viewerState.getSnapshot().status === 'ready' && active;
     // 进度不会改变格式能力，跳过重复布局仍保留新能力对象中的最新操作回调。
     if (
       !force &&
@@ -267,7 +295,7 @@ export function createViewer(
     emitCapabilities();
   };
   const refresh = () => {
-    const snapshot = controller.getSnapshot();
+    const snapshot = viewerState.getSnapshot();
     const en = viewOptions.locale === 'en-US';
     const isFullscreen = document.fullscreenElement === root;
     const nextShellKey = JSON.stringify([
@@ -377,14 +405,26 @@ export function createViewer(
       /* 外部观察者异常不影响查看器。 */
     }
   };
-  const unsubscribe = controller.subscribe(refresh);
+  const unsubscribe = controller.subscribe(() => {
+    if (!acceptsCore) return;
+    viewerState.setCore(controller.getSnapshot());
+    refresh();
+  });
   refresh();
   const releaseView = async () => {
     const previous = view;
     view = undefined;
-    publish({});
-    viewport.replaceChildren();
-    await previous?.dispose();
+    await settleCleanup([
+      () => {
+        publish({});
+      },
+      () => {
+        viewport.replaceChildren();
+      },
+      async () => {
+        await previous?.dispose();
+      },
+    ]);
   };
   const handle: ViewerHandle = {
     async open(input, selection) {
@@ -394,15 +434,18 @@ export function createViewer(
       const task = ++generation;
       viewAbort?.abort(abortError());
       const abort = (viewAbort = new AbortController());
+      acceptsCore = false;
+      viewerState.begin();
+      refresh();
       let stopSession: (() => void) | undefined;
       try {
         await waitForView(releaseView, abort.signal);
         if (generation !== task || disposed || abort.signal.aborted)
           throw abort.signal.reason ?? abortError();
-        await waitForView(
-          () => controller.open(input, selection),
-          abort.signal,
-        );
+        await waitForView(() => {
+          acceptsCore = true;
+          return controller.open(input, selection);
+        }, abort.signal);
         if (generation !== task || disposed || abort.signal.aborted)
           throw abort.signal.reason ?? abortError();
         const snapshot = controller.getSnapshot();
@@ -473,20 +516,34 @@ export function createViewer(
         }
         view = mounted;
         view.setActive(active);
+        if (generation !== task || disposed || abort.signal.aborted)
+          throw abort.signal.reason ?? abortError();
+        viewerState.mounted();
         refresh();
         try {
-          options.onReady?.(snapshot.session);
+          if (viewerState.getSnapshot().status === 'ready')
+            options.onReady?.(snapshot.session);
         } catch {
           /* 不让就绪观察者打断交付。 */
         }
       } catch (cause) {
-        if (
-          task === generation &&
-          !disposed &&
-          !abort.signal.aborted &&
-          !(cause instanceof Error && cause.name === 'AbortError')
-        )
-          report(cause);
+        if (task === generation && !disposed) {
+          const core = controller.getSnapshot();
+          // 清理产生的 AbortError 不能覆盖会话已发布的真实解析失败。
+          const error =
+            core.status === 'error' && core.error
+              ? core.error
+              : cause instanceof Error
+              ? cause
+              : new Error(String(cause));
+          const cancelled =
+            core.status !== 'error' &&
+            (abort.signal.aborted || error.name === 'AbortError');
+          viewerState.fail(error, cancelled);
+          refresh();
+          if (!cancelled && task === generation && !disposed) report(error);
+          throw error;
+        }
         throw cause;
       } finally {
         stopSession?.();
@@ -517,8 +574,8 @@ export function createViewer(
       for (const child of children) child.setActive(value);
       refresh();
     },
-    getSnapshot: controller.getSnapshot,
-    subscribe: controller.subscribe,
+    getSnapshot: viewerState.getSnapshot,
+    subscribe: viewerState.subscribe,
     getCapabilities: currentCapabilities,
     subscribeCapabilities(listener) {
       if (disposed) return () => undefined;
@@ -533,30 +590,41 @@ export function createViewer(
       generation++;
       viewAbort?.abort(abortError());
       unsubscribe();
-      destroying = (async () => {
-        let error: unknown;
-        try {
-          await Promise.all([...children].map((child) => child.destroy()));
-          await releaseView();
-        } catch (cause) {
-          error = cause;
-        }
-        try {
-          await controller.destroy();
-        } catch (cause) {
-          error ??= cause;
-        } finally {
-          downloadControl.dispose();
-          bindings.dispose();
-          document.removeEventListener('fullscreenchange', refresh);
+      destroying = settleCleanup([
+        async () => {
+          const results = await Promise.allSettled(
+            [...children].map((child) =>
+              Promise.resolve().then(() => child.destroy()),
+            ),
+          );
+          const failed = results.find(
+            (result): result is PromiseRejectedResult =>
+              result.status === 'rejected',
+          );
+          if (failed) throw failed.reason;
+        },
+        releaseView,
+        () => controller.destroy(),
+        () => downloadControl.dispose(),
+        () => bindings.dispose(),
+        () => document.removeEventListener('fullscreenchange', refresh),
+        () => {
           capabilityListeners.clear();
-          root.remove();
-          releaseStyles();
-          downloadNotice.dispose();
+        },
+        () => root.remove(),
+        releaseStyles,
+        () => downloadNotice.dispose(),
+        () => {
           lastInput = undefined;
-        }
-        if (error) throw error;
-      })();
+          lastSelection = undefined;
+          viewerState.dispose();
+          try {
+            options.onStateChange?.(viewerState.getSnapshot());
+          } catch {
+            /* 观察者不拥有清理流程。 */
+          }
+        },
+      ]);
       return destroying;
     },
   };

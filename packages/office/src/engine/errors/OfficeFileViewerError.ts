@@ -97,6 +97,34 @@ export function isOfficeFileViewerError(
   return error instanceof OfficeFileViewerError;
 }
 
+// 来源和资源限制属于读取边界，跨线程恢复后仍须保留其错误码，不能归为排版解析失败。
+const OFFICE_SOURCE_ERROR_CODES = new Set([
+  'DOWNLOAD_FAILED',
+  'SOURCE_CHANGED',
+  'INVALID_RANGE',
+  'SOURCE_DISPOSED',
+  'INVALID_SOURCE',
+  'INVALID_SOURCE_URL',
+  'FILE_SIZE_LIMIT_EXCEEDED',
+  'LOAD_TIMEOUT',
+  'INVALID_RESOURCE_POLICY',
+  'ARCHIVE_ENTRY_COUNT_LIMIT_EXCEEDED',
+  'ARCHIVE_ENTRY_SIZE_LIMIT_EXCEEDED',
+  'ARCHIVE_TOTAL_SIZE_LIMIT_EXCEEDED',
+  'ARCHIVE_COMPRESSION_RATIO_LIMIT_EXCEEDED',
+  'PARSE_TIMEOUT',
+]);
+
+/** 判断应直接交付宿主的来源错误，也支持从 Worker 恢复的结构化异常。 */
+export function isOfficeSourceError(error: unknown): error is Error {
+  return (
+    error instanceof Error &&
+    'code' in error &&
+    typeof error.code === 'string' &&
+    OFFICE_SOURCE_ERROR_CODES.has(error.code)
+  );
+}
+
 type ErrorWithRuntimeContext = Error & {
   code?: unknown;
   stage?: unknown;

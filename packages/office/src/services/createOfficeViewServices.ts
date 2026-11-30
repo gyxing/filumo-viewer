@@ -1,6 +1,8 @@
 import type { ViewContext } from '@filumo/dom';
+import { isOfficeRangeInput } from '../engine/io/OfficeInput';
 import type { OfficeFileViewerWarning } from '../engine/previewWarnings';
 import { LayoutScheduler } from '../layout/LayoutScheduler';
+import { readOfficeFile } from '../runtime/readOfficeFile';
 import type { OfficeRuntimeData } from '../runtime/types';
 import type { OfficeViewServices } from '../view/contracts';
 import { ObservableState } from './ObservableState';
@@ -45,19 +47,30 @@ export function createOfficeViewServices(
   scope.add(() => resources.dispose());
   const fonts = new OfficeFontService({
     document,
-    file: data.file,
+    file: data.input,
     kind: data.preview.previewKind,
     sessionId: context.session.id,
     options: data.options?.fonts,
     onWarning: (warning) => report([warning]),
   });
   scope.add(() => fonts.dispose());
+  let originalFile: Promise<File> | undefined;
   const links = new OfficeLinkService({
     document,
-    file: data.file,
+    file: isOfficeRangeInput(data.input) ? undefined : data.input,
+    // 公开链接事件仍承诺真实 File，仅宿主安装回调并激活链接时才取得完整原件。
+    resolveFile: () =>
+      (originalFile ??= readOfficeFile(
+        context.session.source,
+        context.session.signal,
+      ).catch((error) => {
+        originalFile = undefined;
+        throw error;
+      })),
     kind: data.preview.previewKind,
     sourceUrl: context.session.source.url,
     onActivate: data.options?.onHyperlinkActivate,
+    onError: context.onError,
     onWarning: (warning) => report([warning]),
   });
   scope.add(() => links.dispose());
@@ -122,7 +135,7 @@ export function createOfficeViewServices(
     }),
   );
   const updateWarnings = () =>
-    report(collectViewWarnings(data.preview, data.file.name, []));
+    report(collectViewWarnings(data.preview, data.input.name, []));
   scope.add(context.session.subscribe(updateWarnings));
   updateWarnings();
   scope.add(() => warnings.dispose());

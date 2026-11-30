@@ -10,9 +10,10 @@ import { inferOfficeKind } from './inferOfficeKind';
 export async function readOfficeFile(
   source: DocumentSource,
   signal: AbortSignal,
+  preparedBlob?: Blob,
 ): Promise<File> {
   throwIfAborted(signal);
-  const input = await source.readBlob?.(signal);
+  const input = preparedBlob ?? (await source.readBlob?.(signal));
   throwIfAborted(signal);
   const data = input ?? (await source.readAll(signal));
   throwIfAborted(signal);

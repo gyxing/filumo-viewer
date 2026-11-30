@@ -1,3 +1,4 @@
+import { isOfficeRangeInput } from '../io/OfficeInput';
 import type { OfficeArchiveReader } from '../ooxml/OfficeArchiveReader';
 import { readOfficeXmlEvents } from '../ooxml/OfficeXmlEventReader';
 import {
@@ -12,11 +13,11 @@ import { yieldToMainThread } from '../performance/mainThreadScheduler';
 import { disposeDocumentSession } from '../session';
 import { WordRevisionRecordCollector } from '../word/review/WordRevisionRecordCollector';
 import type { WordBookmarkTarget } from '../word/types';
+import { loadDocxPackageContext } from './DocxPackageContext';
+import { DocxWordPageSource } from './DocxWordPageSource';
 import { collectDocxPageRevisionRecords } from './collectDocxRevisionRecords';
 import { profileDocxArchive } from './docxArchiveProfile';
 import { attachDocxFootnotesToPage } from './docxNoteReferences';
-import { loadDocxPackageContext } from './DocxPackageContext';
-import { DocxWordPageSource } from './DocxWordPageSource';
 import { parseDocxBlock, type DocxBlockParseResult } from './parseDocxBlock';
 import { buildDocxReviewDocument } from './parseDocxComments';
 import {
@@ -25,9 +26,9 @@ import {
   normalizeDocxPageContents,
   readDocxBodyPage,
 } from './parseDocxContent';
-import { readDocxBlockChildren } from './parseDocxText';
 import { parseDocxEndnotes } from './parseDocxEndnotes';
 import { parseDocxFootnotes } from './parseDocxFootnotes';
+import { readDocxBlockChildren } from './parseDocxText';
 import type {
   DocxBlock,
   DocxCharacterSpacingControl,
@@ -295,7 +296,7 @@ export const tryCreateDocxSourcePreview: OfficeSourcePreviewFactory = async (
     documentSession.signal,
     resourcePolicy,
   );
-  if (archive.profile.mode !== 'lazy') {
+  if (archive.profile.mode !== 'lazy' && !isOfficeRangeInput(file)) {
     await archive.reader.close();
     return undefined;
   }

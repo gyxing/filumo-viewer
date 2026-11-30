@@ -1,7 +1,9 @@
+import { DocxWordPageSource } from '../../../docx/DocxWordPageSource';
 import { profileDocxArchive } from '../../../docx/docxArchiveProfile';
 import type { DocxMeasuredBlock } from '../../../docx/docxPagination';
-import { DocxWordPageSource } from '../../../docx/DocxWordPageSource';
 import { parseDocxSource } from '../../../docx/parseDocxSource';
+import type { OfficeInput } from '../../../io/OfficeInput';
+import { isOfficeRangeInput } from '../../../io/OfficeInput';
 import {
   createPptxPresentationSourceFromArchive,
   type PptxPresentationSource,
@@ -10,11 +12,11 @@ import { profilePptxArchive } from '../../../pptx/readPptxStructure';
 import type { OfficeResourceSource } from '../../../resource-store/types';
 import type { OfficeSearchQuery } from '../../../search/types';
 import type { SpreadsheetRange } from '../../../spreadsheet/types';
-import { profileXlsxArchive } from '../../../xlsx/readXlsxStructure';
 import {
   createXlsxSpreadsheetSourceFromArchive,
   type XlsxSpreadsheetSource,
 } from '../../../xlsx/XlsxSpreadsheetSource';
+import { profileXlsxArchive } from '../../../xlsx/readXlsxStructure';
 import { serializeParseError } from '../../protocol/errors';
 import type {
   MainToWorkerMessage,
@@ -23,6 +25,7 @@ import type {
   WorkerToMainMessage,
 } from '../../protocol/messages';
 import { OFFICE_PARSER_PROTOCOL_VERSION } from '../../protocol/version';
+import { WorkerRandomAccessSource } from './WorkerRandomAccessSource';
 
 /** Source Host 发送消息所需的最小 Worker 接口。 */
 type SourceWorkerPost = (
@@ -70,6 +73,7 @@ export class WorkerSourceHost {
   private opened = false;
   private updateScheduled = false;
   private disposing = false;
+  private rangeInput?: WorkerRandomAccessSource;
 
   constructor(private readonly post: SourceWorkerPost) {}
 
@@ -80,13 +84,26 @@ export class WorkerSourceHost {
       void this.open(message);
       return true;
     }
+    // 打开取消或失败后身份已清空，仍应确认释放，避免主线程只能等宽限超时。
+    if (message.type === 'source-dispose' && !this.activeTaskId) {
+      this.post({
+        type: 'source-disposed',
+        version: OFFICE_PARSER_PROTOCOL_VERSION,
+        taskId: message.taskId,
+        documentSessionId: message.documentSessionId,
+        requestId: message.requestId,
+      });
+      return true;
+    }
     if (
       message.taskId !== this.activeTaskId ||
       message.documentSessionId !== this.activeDocumentSessionId
     ) {
       return true;
     }
-    if (message.type === 'source-request') {
+    if (message.type === 'source-read-result') {
+      this.rangeInput?.accept(message);
+    } else if (message.type === 'source-request') {
       void this.runRequest(message);
     } else if (message.type === 'source-request-cancel') {
       this.requestControllers.get(message.requestId)?.abort();
@@ -119,8 +136,18 @@ export class WorkerSourceHost {
         percent: 0.02,
         message: `正在 Worker 中读取 ${message.kind.toUpperCase()} 包目录`,
       });
+      const input =
+        'kind' in message.file
+          ? (this.rangeInput = new WorkerRandomAccessSource(
+              message.file,
+              message.taskId,
+              message.documentSessionId,
+              this.post,
+              controller.signal,
+            ))
+          : message.file;
       const available = await this.createSource(
-        message.file,
+        input,
         message.kind,
         message.resourcePolicy,
         controller.signal,
@@ -159,7 +186,7 @@ export class WorkerSourceHost {
   }
 
   private async createSource(
-    file: File,
+    file: OfficeInput,
     kind: WorkerSourceKind,
     resourcePolicy: Extract<
       MainToWorkerMessage,
@@ -169,7 +196,7 @@ export class WorkerSourceHost {
   ) {
     if (kind === 'docx') {
       const archive = await profileDocxArchive(file, signal, resourcePolicy);
-      if (archive.profile.mode !== 'lazy') {
+      if (archive.profile.mode !== 'lazy' && !isOfficeRangeInput(file)) {
         await archive.reader.close();
         return false;
       }
@@ -218,7 +245,7 @@ export class WorkerSourceHost {
         this.activeDocumentSessionId!,
         signal,
       );
-      if (!created.profile.requiresSource) {
+      if (!created.profile.requiresSource && !isOfficeRangeInput(file)) {
         await created.source.dispose();
         return false;
       }
@@ -226,7 +253,10 @@ export class WorkerSourceHost {
       return true;
     }
     const archive = await profilePptxArchive(file, signal, resourcePolicy);
-    if (archive.profile.performance.slideMode !== 'lazy') {
+    if (
+      archive.profile.performance.slideMode !== 'lazy' &&
+      !isOfficeRangeInput(file)
+    ) {
       await archive.reader.close();
       return false;
     }
@@ -579,10 +609,15 @@ export class WorkerSourceHost {
     this.unsubscribeOutline = undefined;
     this.retentions.forEach((release) => release());
     this.retentions.clear();
-    await this.active?.source.dispose();
-    this.active = undefined;
-    this.resources.clear();
-    this.opened = false;
+    try {
+      await this.active?.source.dispose();
+    } finally {
+      await this.rangeInput?.close();
+      this.rangeInput = undefined;
+      this.active = undefined;
+      this.resources.clear();
+      this.opened = false;
+    }
   }
 
   private resetIdentity() {

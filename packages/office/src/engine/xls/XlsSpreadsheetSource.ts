@@ -1,19 +1,15 @@
-import { openOfficeArchive } from '../ooxml/archive';
+import { isOfficeRangeInput } from '../io/OfficeInput';
 import type { OfficeArchiveReader } from '../ooxml/OfficeArchiveReader';
+import { openOfficeArchive } from '../ooxml/archive';
 import { ResourceRegistry } from '../parsing/assembly/ResourceRegistry';
 import type { OfficeSourcePreviewFactory } from '../parsing/formatParserRegistry';
 import { disposeDocumentSession } from '../session';
 import { createSpreadsheetAxisIndex } from '../spreadsheet/SpreadsheetAxisIndex';
-import {
-  createSpreadsheetPerformanceProfile,
-  upgradeSpreadsheetPerformanceProfile,
-  type SpreadsheetPerformanceProfile,
-} from '../spreadsheet/spreadsheetPerformance';
 import { SpreadsheetSearchProvider } from '../spreadsheet/SpreadsheetSearchProvider';
 import {
-  createSpreadsheetSheetStore,
   SPREADSHEET_TILE_COLUMNS,
   SPREADSHEET_TILE_ROWS,
+  createSpreadsheetSheetStore,
   type SpreadsheetSheetStore,
 } from '../spreadsheet/SpreadsheetSheetStore';
 import {
@@ -23,6 +19,11 @@ import {
   type SpreadsheetSource,
   type SpreadsheetSourceSnapshot,
 } from '../spreadsheet/SpreadsheetSource';
+import {
+  createSpreadsheetPerformanceProfile,
+  upgradeSpreadsheetPerformanceProfile,
+  type SpreadsheetPerformanceProfile,
+} from '../spreadsheet/spreadsheetPerformance';
 import type {
   SpreadsheetCell,
   SpreadsheetChart,
@@ -44,8 +45,8 @@ import { parseBiff8WorksheetChunks } from './biff8/parseWorksheetChunks';
 import { parseBiff8Charts, readBiff8ChartSubstream } from './chart/parseCharts';
 import { createPortableImageResource } from './drawing/createPortableImageResource';
 import {
-  parseBiff8Drawings,
   parseBiff8DrawingShapes,
+  parseBiff8Drawings,
 } from './drawing/parseDrawings';
 import {
   profileXlsArchive,
@@ -738,6 +739,8 @@ export const tryCreateXlsSourcePreview: OfficeSourcePreviewFactory = async (
   file,
   { documentSession, emitProgress, emitPartial },
 ) => {
+  // 旧二进制格式继续使用真实 File，区间输入仅用于已迁移的 OOXML。
+  if (isOfficeRangeInput(file)) return undefined;
   emitProgress({
     stage: 'container',
     percent: 0.02,

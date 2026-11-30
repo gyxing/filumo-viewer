@@ -123,16 +123,22 @@ export const DocumentViewer = Vue.extend({
       const viewer = createViewer(this.$el as HTMLElement, {
         ...state.icons.convert(this.options),
         plugins: this.plugins as ViewerPlugin[],
-        onReady: (session) => this.$emit('ready', session),
+        onReady: (session) => {
+          if (!state.closed && state.generation === task)
+            this.$emit('ready', session);
+        },
         onCapabilitiesChange: (capabilities) => {
-          if (!state.closed) {
+          if (!state.closed && state.generation === task) {
             notify(state.capabilityListeners);
             this.$emit('capabilitiesChange', capabilities);
           }
         },
-        onError: (error) => this.$emit('error', error),
+        onError: (error) => {
+          if (!state.closed && state.generation === task)
+            this.$emit('error', error);
+        },
         onStateChange: (snapshot) => {
-          if (!state.closed) {
+          if (!state.closed && state.generation === task) {
             notify(state.listeners);
             this.$emit('stateChange', snapshot);
           }

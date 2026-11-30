@@ -1,3 +1,4 @@
+import type { RandomAccessSource } from '../io/RandomAccessSource';
 import type {
   OfficeArchiveOpenOptions,
   OfficeArchiveReader,
@@ -11,7 +12,12 @@ export type {
 } from './OfficeArchiveReader';
 
 /** 打开 OOXML 归档时支持的二进制输入。 */
-export type OfficeZipInput = File | Blob | ArrayBuffer | Uint8Array;
+export type OfficeZipInput =
+  | File
+  | Blob
+  | ArrayBuffer
+  | Uint8Array
+  | RandomAccessSource;
 /** 按包内路径索引的 OOXML 文本或二进制条目。 */
 export type OfficeEntryMap = Map<string, string | Uint8Array>;
 

@@ -109,7 +109,7 @@ export function createPptxArchiveProfile(
 
 /** 打开 PPTX 并只读取 ZIP 中央目录，调用方负责转移或关闭 Reader。 */
 export async function profilePptxArchive(
-  file: File,
+  file: import('../io/OfficeInput').OfficeInput,
   signal?: AbortSignal,
   resourcePolicy?: OfficeArchiveResourcePolicy,
 ): Promise<ProfiledPptxArchive> {

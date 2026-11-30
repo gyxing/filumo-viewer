@@ -10,7 +10,7 @@ Lazy-loaded read-only Word, Excel and PowerPoint previews for Filumo, supporting
 
 Native DOM previews for Word, Excel and PowerPoint without requiring React/Vue or server-side conversion.
 
-This documentation covers **0.1.1**. The commands below describe consumption after publication to npm. When using this source workspace, build the packages first as described in the integration guide.
+This documentation covers **0.1.2**. The commands below describe consumption after publication to npm. When using this source workspace, build the packages first as described in the integration guide.
 
 ## Features
 
@@ -168,3 +168,9 @@ The current package is bold. Each package is published independently. Package na
 - [Changelog](https://github.com/gyxing/filumo-viewer/blob/master/CHANGELOG.md)
 - [Report an issue](https://github.com/gyxing/filumo-viewer/issues)
 - [MIT license](https://github.com/gyxing/filumo-viewer/blob/master/packages/office/LICENSE)
+
+## Remote Office range reading
+
+Remote DOCX/DOCM/DOTX, XLSX/XLSM/XLTX and PPTX/PPTM/POTX use reliable range sources to read the required container directory and content. Main-thread and Worker paths share source authentication and caching. HTTP GET sources need valid 206 responses and readable Content-Range/ETag headers; a 200 response is reused for one full read. Legacy binary Office formats retain their existing path, and local files keep their current strategy.
+
+The viewer snapshot and onStateChange publish ready only after view mounting, or error when mounting fails. Pagination and resources may continue progressively. Deploy an external Office Worker from the same build as the main package.

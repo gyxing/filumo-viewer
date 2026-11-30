@@ -1,5 +1,15 @@
 # @filumo/react
 
+## 0.1.2
+
+### Patch Changes
+
+- 修复增删原件下载处理器导致重建后未恢复 source 的问题，并隔离旧实例迟到的状态、能力和就绪回调。
+- Updated dependencies
+- Updated dependencies
+  - @filumo/core@0.1.2
+  - @filumo/dom@0.1.2
+
 ## 0.1.1
 
 ### Minor Changes

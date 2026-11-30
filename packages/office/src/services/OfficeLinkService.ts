@@ -18,7 +18,10 @@ export class OfficeLinkService {
   constructor(
     private readonly config: {
       document: Document;
-      file: File;
+      file?: File;
+      /** 远程按需来源只在宿主事件要求原件时读取，不影响普通链接导航。 */
+      resolveFile?: () => Promise<File>;
+      onError?: (error: unknown) => void;
       kind: PreviewKind;
       sourceUrl?: string;
       onActivate?: (event: OfficeHyperlinkActivateEvent) => void;
@@ -46,23 +49,40 @@ export class OfficeLinkService {
     if (this.closed) return;
     const generation = ++this.generation;
     let prevented = false;
-    const event: OfficeHyperlinkActivateEvent = {
-      hyperlink: request.hyperlink,
-      file: this.config.file,
-      previewKind: this.config.kind,
-      sourceType: request.source.type,
-      sourceId: request.source.id,
-      get defaultPrevented() {
-        return prevented;
-      },
-      preventDefault() {
-        prevented = true;
-      },
-    };
-    try {
-      this.config.onActivate?.(event);
-    } catch {
-      /* 宿主异常不破坏链接服务。 */
+    if (this.config.onActivate) {
+      let file: File | undefined;
+      try {
+        file = this.config.file ?? (await this.config.resolveFile?.());
+      } catch (error) {
+        if (this.closed || generation !== this.generation) return;
+        if (!this.config.onError) throw error;
+        try {
+          this.config.onError(error);
+        } catch {
+          /* 操作观察者不能破坏已显示的文档。 */
+        }
+        return;
+      }
+      if (this.closed || generation !== this.generation) return;
+      if (!file) throw new Error('链接激活事件缺少原始文件');
+      const event: OfficeHyperlinkActivateEvent = {
+        hyperlink: request.hyperlink,
+        file,
+        previewKind: this.config.kind,
+        sourceType: request.source.type,
+        sourceId: request.source.id,
+        get defaultPrevented() {
+          return prevented;
+        },
+        preventDefault() {
+          prevented = true;
+        },
+      };
+      try {
+        this.config.onActivate?.(event);
+      } catch {
+        /* 宿主异常不破坏链接服务。 */
+      }
     }
     if (prevented || this.closed) return;
     const target = classifyOfficeHyperlink(

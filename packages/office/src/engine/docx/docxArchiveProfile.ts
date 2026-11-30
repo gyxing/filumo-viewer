@@ -1,3 +1,4 @@
+import type { OfficeInput } from '../io/OfficeInput';
 import type {
   OfficeArchiveEntry,
   OfficeArchiveReader,
@@ -61,7 +62,7 @@ export function createDocxArchiveProfile(
 
 /** 只读取 ZIP 中央目录形成 DOCX 提前画像，不解压正文或媒体。 */
 export async function profileDocxArchive(
-  file: File,
+  file: OfficeInput,
   signal?: AbortSignal,
   resourcePolicy?: OfficeArchiveResourcePolicy,
 ): Promise<ProfiledDocxArchive> {

@@ -94,7 +94,7 @@ async function readTextEntries(
 
 /** 打开 XLSX 并只读取 ZIP 中央目录。 */
 export async function profileXlsxArchive(
-  file: File,
+  file: import('../io/OfficeInput').OfficeInput,
   signal?: AbortSignal,
   resourcePolicy?: OfficeArchiveResourcePolicy,
 ): Promise<ProfiledXlsxArchive> {

@@ -25,7 +25,7 @@ export class OfficeFontService {
   constructor(
     private readonly config: {
       document?: Document;
-      file?: File;
+      file?: import('../engine/io/OfficeInput').OfficeInput;
       kind?: PreviewKind;
       sessionId?: string;
       options?: OfficeFileViewerFontOptions;

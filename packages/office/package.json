@@ -1,6 +1,6 @@
 {
   "name": "@filumo/office",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Lazy-loaded read-only Word, Excel and PowerPoint previews for Filumo, supporting DOCX, XLSX, PPTX and legacy Office files.",
   "keywords": [
     "filumo",

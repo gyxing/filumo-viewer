@@ -115,7 +115,7 @@ function readEmbeddedFontDescriptors(
 
 /** 加载并注册 DOCX 包内嵌字体；不支持 Font Loading API 时静默跳过。 */
 export async function loadDocxEmbeddedFonts(
-  file: File,
+  file: import('../io/OfficeInput').OfficeInput,
   ownerDocument: Document,
   signal?: AbortSignal,
 ): Promise<DocxEmbeddedFontSession> {

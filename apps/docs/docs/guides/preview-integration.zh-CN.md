@@ -16,9 +16,15 @@ toc: content
 
 ## 开始前
 
+默认单包安装并按框架选择子入口：
+
+    pnpm add @filumo/viewer
+
+需要分别管理模块版本时，仍可使用 @filumo/react、@filumo/office 等独立包。下面示例默认使用统一包子入口。
+
 实际发布版本以各包 npm 页面为准；发布前可使用工作区打包产物。在仓库内先执行 pnpm install --frozen-lockfile 和 pnpm build，然后用 pnpm demo:react、demo:vue3、demo:vue2、demo:js 运行独立宿主。
 
-外部项目试用应使用本地打包产物，而不是只链接某个包的 src：pnpm test:consumers 会构建独立安装环境、打包全部 workspace 依赖并验证实际消费；打包位置记录在 tmp/testing/consumers.json。该流程不执行 npm 发布。发布后按自己的框架选择适配器与所需格式包，完整组合见[包总览](./packages)。
+外部项目试用应使用本地打包产物，而不是只链接某个包的 src：pnpm test:consumers 会构建独立安装环境、打包全部 workspace 依赖并验证实际消费；打包位置记录在 tmp/testing/consumers.json。该流程不执行 npm 发布。发布后默认安装统一包并选择对应框架子入口，完整组合见[包总览](./packages)。
 
 普通模式不需要导入 CSS。不引入其他框架适配器，就不会因 Office 引入对应框架。
 
@@ -26,9 +32,9 @@ toc: content
 
 ```tsx | pure
 import { useRef } from 'react';
-import { DocumentViewer } from '@filumo/react';
-import { office } from '@filumo/office';
-import type { ViewerHandle } from '@filumo/react';
+import { DocumentViewer } from '@filumo/viewer/react';
+import { office } from '@filumo/viewer/office';
+import type { ViewerHandle } from '@filumo/viewer/react';
 
 const plugins = [office({ worker: 'auto' })];
 
@@ -63,9 +69,9 @@ export function OfficePreview({ file }: { file?: File }) {
 ```vue | pure
 <script setup lang="ts">
 import { shallowRef } from 'vue';
-import { DocumentViewer } from '@filumo/vue';
-import { office } from '@filumo/office';
-import type { ViewerHandle } from '@filumo/vue';
+import { DocumentViewer } from '@filumo/viewer/vue';
+import { office } from '@filumo/viewer/office';
+import type { ViewerHandle } from '@filumo/viewer/vue';
 
 defineProps<{ file?: File }>();
 const handle = shallowRef<ViewerHandle>();
@@ -95,8 +101,8 @@ function onError(error: Error) {
 
 ```vue | pure
 <script>
-import { DocumentViewer } from '@filumo/vue2';
-import { office } from '@filumo/office';
+import { DocumentViewer } from '@filumo/viewer/vue2';
+import { office } from '@filumo/viewer/office';
 
 const plugins = Object.freeze([office()]);
 export default {
@@ -132,8 +138,8 @@ plugins 使用稳定的冻结数组，不将会话或查看器对象放进 data�
 ## 原生 JavaScript 与自定义按钮
 
 ```ts | pure
-import { createViewer } from '@filumo/dom';
-import { office } from '@filumo/office';
+import { createViewer } from '@filumo/viewer/dom';
+import { office } from '@filumo/viewer/office';
 
 export function mountPreview(
   container: HTMLElement,
@@ -173,7 +179,7 @@ export function mountPreview(
 ## 标准插件预设
 
 ```tsx | pure
-import { DocumentViewer } from '@filumo/react';
+import { DocumentViewer } from '@filumo/viewer/react';
 import { standardPlugins } from '@filumo/viewer';
 export function Preview({ file }: { file?: File }) {
   return (
@@ -193,7 +199,7 @@ standardPlugins 是冻结的 Office、Text、JSON、Markdown、Image、PDF、CSV
 来源工厂用于动态请求或自定义缓存，返回当前合同的 DocumentSource，而非 Response。每次调用应返回新租约。
 
 ```ts | pure
-import type { DocumentSource } from '@filumo/core';
+import type { DocumentSource } from '@filumo/viewer/core';
 
 const sourceFactory = (): DocumentSource => ({
   name: 'report.docx',
@@ -212,7 +218,7 @@ const sourceFactory = (): DocumentSource => ({
 await viewer.open(sourceFactory);
 ```
 
-可选 readRange(offset, length, signal) 用于按范围读取；当前 Office 驱动仍可能需要完整文件。readAll/readRange 应遵守 AbortSignal，dispose 应幂等。
+高效按需读取需提供 getRangeReader(signal)，返回已知 length 和真实 read(offset, length, signal) 能力；单独提供 readRange 不代表网络已经按区间读取。远程 OOXML 可直接消费该能力，缺少时沿用完整文件路径。读取应遵守 AbortSignal，dispose 应幂等。
 
 ## 超链接、字体和资源
 
@@ -249,7 +255,7 @@ Next.js 可使用客户端组件。模块顶层只创建轻量描述符，不在
 
 ```tsx | pure
 'use client';
-import { DocumentViewer } from '@filumo/react';
+import { DocumentViewer } from '@filumo/viewer/react';
 import { standardPlugins } from '@filumo/viewer';
 export function FilePreview({ url }: { url: string }) {
   return (
@@ -279,4 +285,4 @@ Nuxt 可把包装组件命名为 .client.vue，或放入 ClientOnly，内部沿�
 
 PDF 默认使用包内同版资源，普通接入直接使用 pdf()。assetsBaseUrl、cMapUrl、standardFontDataUrl、wasmUrl 和 iccUrl 仅用于宿主选择自定义部署；在线体验不再填入本站的资源地址。
 
-样式默认自动加载。external 模式直接安装并导入 @filumo/dom/styles.css 及启用格式的 styles.css；Office 图片弹层还需 @filumo/image/styles.css。React/Vue 适配器与标准预设没有独立 styles.css。详见[文本与结构化格式](./text-formats)和[图片与 PDF](./image-pdf)。
+样式默认自动加载。统一包的 external 模式也使用 @filumo/viewer/dom/styles.css 与实际格式的样式子入口，Office 图片弹层另需 @filumo/viewer/image/styles.css。独立包模式才逐包声明实际 CSS 来源依赖；详见[文本与结构化格式](./text-formats)及[图片与 PDF](./image-pdf)。

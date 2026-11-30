@@ -1,5 +1,6 @@
 import { createContentStore } from '../content-store/createContentStore';
 import type { OfficeContentStore } from '../content-store/types';
+import { isOfficeRangeInput } from '../io/OfficeInput';
 import type { OfficeSourcePreviewFactory } from '../parsing/formatParserRegistry';
 import { WorkerPresentationSource } from '../parsing/runtime/source/WorkerPresentationSource';
 import { PresentationSearchProvider } from '../presentation/PresentationSearchProvider';
@@ -338,7 +339,10 @@ export const tryCreatePptxSourcePreview: OfficeSourcePreviewFactory = async (
     documentSession.signal,
     resourcePolicy,
   );
-  if (archive.profile.performance.slideMode !== 'lazy') {
+  if (
+    archive.profile.performance.slideMode !== 'lazy' &&
+    !isOfficeRangeInput(file)
+  ) {
     await archive.reader.close();
     return undefined;
   }

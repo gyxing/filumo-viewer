@@ -1,3 +1,4 @@
+import { isOfficeRangeInput } from '../io/OfficeInput';
 import type { OfficeSourcePreviewFactory } from '../parsing/formatParserRegistry';
 import { WorkerSpreadsheetSource } from '../parsing/runtime/source/WorkerSpreadsheetSource';
 import type { OfficeArchiveResourcePolicy } from '../resource-policy/OfficeResourcePolicy';
@@ -585,7 +586,7 @@ export const tryCreateXlsxSourcePreview: OfficeSourcePreviewFactory = async (
       documentSession.signal,
     );
     source = created.source;
-    if (!created.profile.requiresSource) {
+    if (!created.profile.requiresSource && !isOfficeRangeInput(file)) {
       await source.dispose();
       return undefined;
     }

@@ -18,16 +18,16 @@ Filumo 是跨框架、按需加载的多格式文件预览库。实际发布版�
 - HTML 阅读保留在 Code 包；压缩包支持目录浏览和已注册格式的包内预览，具体引擎范围与限制见 [Archive 包](./packages/archive/README.zh-CN.md)。
 - 所有格式均为只读预览，不提供编辑保存、OCR 或格式转换。
 
-只需要部分格式时，安装 DOM 或相应框架适配包，再注册独立格式插件。需要十类格式时使用 @filumo/viewer 的 standardPlugins 数组；安装标准预设会包含全部格式依赖，但引擎、视图、样式与 Worker 仍按实际需要加载。
+默认安装统一分发包 @filumo/viewer，通过框架和格式子入口选择能力；需要十类格式时使用 standardPlugins 数组。需要分别管理模块版本时，也可选择独立包接入。引擎、视图、样式与 Worker 按实际需要加载。
 
 ## 安装与最小接入
 
 以下命令展示对应版本发布后的 npm 消费方式；发布前请从工作区构建并按接入指南使用。
 
 ```sh
-pnpm add @filumo/dom @filumo/viewer
+pnpm add @filumo/viewer
 # 或使用 npm
-npm install @filumo/dom @filumo/viewer
+npm install @filumo/viewer
 ```
 
 ```html
@@ -36,7 +36,7 @@ npm install @filumo/dom @filumo/viewer
 ```
 
 ```ts
-import { createViewer } from '@filumo/dom';
+import { createViewer } from '@filumo/viewer/dom';
 import { standardPlugins } from '@filumo/viewer';
 
 const container = document.getElementById('viewer');
@@ -64,15 +64,15 @@ window.addEventListener(
 );
 ```
 
-字符串输入表示 URL，正文请使用 File/Blob 或字节；远程文件及辅助资源需要满足宿主 CORS/CSP。createViewer 来自 @filumo/dom，standardPlugins 来自 @filumo/viewer，不要调用 standardPlugins()。组件或页面释放时销毁句柄。
+字符串输入表示 URL，正文请使用 File/Blob 或字节；远程文件及辅助资源需要满足宿主 CORS/CSP。createViewer 来自 @filumo/viewer/dom，standardPlugins 来自 @filumo/viewer，不要调用 standardPlugins()。组件或页面释放时销毁句柄。
 
-React、Vue 3、Vue 2 宿主分别使用 @filumo/react、@filumo/vue、@filumo/vue2 的 DocumentViewer，传入稳定的 plugins 数组。每个包的 README 都有独立安装、示例、配置及资源要求。
+React、Vue 3、Vue 2 宿主分别使用 @filumo/viewer/react、@filumo/viewer/vue、@filumo/viewer/vue2 的 DocumentViewer，传入稳定的 plugins 数组。每个包的 README 都有独立安装、示例、配置及资源要求。
 
 ## 样式、Worker 与 PDF 资源
 
-auto 模式随视图取得样式租约，通常无需手工导入 CSS。external 模式需要创建前加载 @filumo/dom/styles.css 和实际格式的 styles.css；Office 图片弹层还需要 @filumo/image/styles.css。适配器与标准预设没有各自的 styles.css。
+auto 模式随视图取得样式租约，通常无需手工导入 CSS。external 模式需要创建前加载 @filumo/viewer/dom/styles.css 和实际格式的样式子入口；Office 图片弹层还需要 @filumo/viewer/image/styles.css。适配器与标准预设没有各自的 styles.css。
 
-手动导入外部 CSS 时，将相应样式包列为宿主直接依赖，避免在严格依赖布局下无法解析。
+统一包接入的样式也从 @filumo/viewer 子入口导入；独立包接入时，将实际导入 CSS 的包列为宿主直接依赖。
 
 格式 Worker 部署时保留所属包 worker.js 与 worker-chunks 相对结构。PDF 默认使用包内同版引擎、Worker、辅助资源与文字层样式；仅选择整套外部部署时才需要复制资源，详见 [PDF 包说明](https://github.com/gyxing/filumo-viewer/tree/master/packages/pdf#readme)，默认不使用公共 CDN，单项目录和整套资源根目录均可覆盖。
 
@@ -144,3 +144,9 @@ pnpm demo:vue2
 - [变更记录](https://github.com/gyxing/filumo-viewer/blob/master/CHANGELOG.md)
 - [问题反馈](https://github.com/gyxing/filumo-viewer/issues)
 - [MIT 许可证](https://github.com/gyxing/filumo-viewer/blob/master/LICENSE)
+
+## 远程 Office 按需读取
+
+远程 DOCX/DOCM/DOTX、XLSX/XLSM/XLTX、PPTX/PPTM/POTX 在具备可靠区间能力时直接读取必要的容器目录和内容，主线程和 Worker 均复用原来源的鉴权与缓存。GET 来源需要服务端返回合法 206，并向浏览器暴露 Content-Range、ETag 等响应头；返回 200 时复用同一次完整响应。旧二进制 Office 格式继续使用原读取路径，本地文件保留当前策略。
+
+查看器 getSnapshot/onStateChange 在视图挂载完成后才发布 ready，挂载失败发布 error。分页和资源仍可继续渐进加载。采用外置 Office Worker 时需和主包来自同一构建，避免协议不匹配。

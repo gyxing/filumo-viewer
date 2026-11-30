@@ -22,11 +22,13 @@ Worker strategies are format-specific. Code highlighting requires a Worker; disa
 | `media`               | `false \| OfficeMediaOptions`                                                                                                                                               | Optional; external media blocked by default, false disables media               |
 | `onWarning`           | `(warning: OfficeWarning) => void`                                                                                                                                          | Optional OfficeWarning callback                                                 |
 | `onHyperlinkActivate` | `(event: OfficeHyperlinkActivateEvent) => void`                                                                                                                             | OfficeHyperlinkActivateEvent; preventDefault() can intercept navigation.        |
-| `worker`              | `'auto' \| 'always' \| 'never'`                                                                                                                                             | auto; Code keeps source when its Worker is unavailable                          |
+| `worker`              | `'auto' \| 'always' \| 'never'`                                                                                                                                             | auto; startup-only fallback, always requires a Worker                           |
 | `workerFactory`       | `() => Worker`                                                                                                                                                              | Omitted: bundled ESM Worker                                                     |
 | `resourcePolicy`      | `{ maxFileBytes?: number; timeoutMs?: number; maxArchiveEntries?: number; maxArchiveEntryBytes?: number; maxArchiveInflatedBytes?: number; maxCompressionRatio?: number; }` | Optional Office archive and parsing budgets; separate from common source policy |
 
 [Package README and public types](https://github.com/gyxing/filumo-viewer/tree/master/packages/office#readme)
+
+Remote OOXML supports range sources. onHyperlinkActivate retains a real File in event.file; full original bytes may be read lazily only when a link is activated with that host callback installed. Initial preview and ordinary navigation do not materialize the file for this event. DOCX embedded fonts still load the required archive entries.
 
 ## image · @filumo/image
 
@@ -141,16 +143,16 @@ Worker strategies are format-specific. Code highlighting requires a Worker; disa
 
 `html` configures HTML/HTM reading: initialMode defaults to source; baseUrl/resolveResource explicitly resolve images. The reader loads on first reading entry, accepts at most 2 Mi characters, and preserves source on failure.
 
-| Field                | Type                            | Default / behavior                                     |
-| -------------------- | ------------------------------- | ------------------------------------------------------ |
-| `html` | `CodeOptions['html']` | initialMode defaults to source; baseUrl/resolveResource explicitly resolve HTML resources |
-| `encoding`           | `TextEncoding`                  | auto: BOM, source hints and content detection          |
-| `worker`             | `'auto' \| 'always' \| 'never'` | auto; Code keeps source when its Worker is unavailable |
-| `workerFactory`      | `() => TaskWorker`              | Omitted: bundled ESM Worker                            |
-| `language`           | `CodeLanguage \| 'auto'`        | auto; detect from filename or select CodeLanguage      |
-| `maxHighlightChars`  | `number`                        | 262144 UTF-16 code units                               |
-| `maxHighlightRanges` | `number`                        | 100000 decoration ranges                               |
-| `highlightTimeout`   | `number`                        | 5000 ms                                                |
+| Field                | Type                            | Default / behavior                                                                        |
+| -------------------- | ------------------------------- | ----------------------------------------------------------------------------------------- |
+| `html`               | `CodeOptions['html']`           | initialMode defaults to source; baseUrl/resolveResource explicitly resolve HTML resources |
+| `encoding`           | `TextEncoding`                  | auto: BOM, source hints and content detection                                             |
+| `worker`             | `'auto' \| 'always' \| 'never'` | auto; Code keeps source when its Worker is unavailable                                    |
+| `workerFactory`      | `() => TaskWorker`              | Omitted: bundled ESM Worker                                                               |
+| `language`           | `CodeLanguage \| 'auto'`        | auto; detect from filename or select CodeLanguage                                         |
+| `maxHighlightChars`  | `number`                        | 262144 UTF-16 code units                                                                  |
+| `maxHighlightRanges` | `number`                        | 100000 decoration ranges                                                                  |
+| `highlightTimeout`   | `number`                        | 5000 ms                                                                                   |
 
 [Package README and public types](https://github.com/gyxing/filumo-viewer/tree/master/packages/code#readme)
 

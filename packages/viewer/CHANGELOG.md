@@ -1,5 +1,11 @@
 # @filumo/viewer
 
+## 0.1.2
+
+### Patch Changes
+
+- 同步查看器可靠性修复与远程 Office 按需读取能力，统一框架、格式和样式子入口的接入说明，保留独立包消费方式。
+
 ## 0.1.1
 
 ### Minor Changes

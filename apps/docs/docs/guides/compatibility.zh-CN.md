@@ -16,12 +16,12 @@ toc: content
 
 文档跟随仓库源码，各包发布版本以 npm 为准。以下内容描述源码能力与依赖声明，不等同于当前版本已经通过完整浏览器验收。
 
-| 宿主            | 声明范围                  | 接入包        |
-| --------------- | ------------------------- | ------------- |
-| React           | >=18 <20                  | @filumo/react |
-| Vue 3           | >=3.3 <4                  | @filumo/vue   |
-| Vue 2           | ^2.6.14 或 ^2.7.16        | @filumo/vue2  |
-| 原生 JavaScript | 现代浏览器中的 ESM 与 DOM | @filumo/dom   |
+| 宿主            | 声明范围                  | 接入包               |
+| --------------- | ------------------------- | -------------------- |
+| React           | >=18 <20                  | @filumo/viewer/react |
+| Vue 3           | >=3.3 <4                  | @filumo/viewer/vue   |
+| Vue 2           | ^2.6.14 或 ^2.7.16        | @filumo/viewer/vue2  |
+| 原生 JavaScript | 现代浏览器中的 ESM 与 DOM | @filumo/viewer/dom   |
 
 工作区使用固定版本 pnpm；独立宿主可选择自己的包管理器。格式包不依赖 React/Vue，私有文档应用使用 React/Ant Design 不代表消费者也必须安装它们。
 
@@ -42,6 +42,8 @@ toc: content
 | 大型扫描件、其他浏览器、SSR | 需目标环境验收，未执行的检查不能标为通过         |
 
 [工作流记录](https://github.com/gyxing/filumo-viewer/actions)标明验证所用提交及环境。
+
+远程按需读取覆盖当前声明的 OOXML 三类及变体；依赖来源提供可靠区间能力。DOC/XLS/PPT/WPS 继续使用既有完整输入路径，本地 File/Blob 保持当前策略。区间读取改善容器访问，不保证所有文档都能以固定字节数完成首屏。
 
 ## 十类格式插件
 

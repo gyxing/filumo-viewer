@@ -26,8 +26,8 @@ Webpack 5 原生识别 new Worker(new URL(..., import.meta.url))。保留包的 
 ## 鉴权与远程文件
 
 ```ts | pure
-import { createViewer } from '@filumo/dom';
-import { pdf } from '@filumo/pdf';
+import { createViewer } from '@filumo/viewer/dom';
+import { pdf } from '@filumo/viewer/pdf';
 export async function mountPrivatePdf(container: HTMLElement, url: string) {
   const viewer = createViewer(container, {
     plugins: [pdf()],
@@ -49,12 +49,16 @@ export async function mountPrivatePdf(container: HTMLElement, url: string) {
 
 高效远程读取需要真实的 206 与合法 Content-Range。浏览器须能读取响应元数据，可显式暴露 Content-Range、Accept-Ranges、ETag、Last-Modified。首次及后续范围请求均应保留鉴权。不支持 Range 时回退全文；只有 readRange 方法存在不能证明网络流量已优化。
 
+## Office 区间读取
+
+远程 OOXML 复用同样的 GET/206 来源能力；只有前缀 readRange 不足以证明能够高效读取全文范围。不支持 Range 时复用 200 响应，鉴权失败、短读、非法区间和文件版本变化保留真实错误，不重放为全文下载。Worker 仅请求字节，鉴权和缓存留在主线程。外置 Office Worker 必须与主包来自同一构建；auto 仅在启动失败时回退主线程，always 不自动降级。
+
 ## Markdown 图片与链接
 
 本机 File 没有可自动访问的相邻文件地址，需要明确基址或资源映射。
 
 ```ts | pure
-import { markdown } from '@filumo/markdown';
+import { markdown } from '@filumo/viewer/markdown';
 const resources = new Map([['./diagram.png', '/api/images/42']]);
 const plugin = markdown({
   baseUrl: document.baseURI,
@@ -69,7 +73,7 @@ const plugin = markdown({
 
 ## 样式与 CSP
 
-自动模式可为 style 元素提供宿主 nonce。external 模式需直接安装并导入 DOM 与当前格式的 styles.css，Office 图片弹层另需 Image 样式。动态定位仍使用内联样式属性，需要与宿主 style-src-attr 策略协调；不要为掩盖样式问题而关闭整个站点 CSP。
+自动模式可为 style 元素提供宿主 nonce。统一包的 external 模式导入 @filumo/viewer/dom/styles.css 与当前格式的样式子入口，Office 图片弹层另需 @filumo/viewer/image/styles.css；独立包模式按对应包导入。动态定位仍使用内联样式属性，需要与宿主 style-src-attr 策略协调；不要为掩盖样式问题而关闭整个站点 CSP。
 
 ## 客户端渲染与验收
 

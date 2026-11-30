@@ -1,11 +1,17 @@
 import {
+  isOfficeSourceError,
   normalizeOfficeFileViewerError,
   OfficeFileViewerError,
 } from '../errors/OfficeFileViewerError';
+import type { OfficeInput } from '../io/OfficeInput';
+import { isOfficeRangeInput } from '../io/OfficeInput';
 import { OFFICE_LARGE_FILE_THRESHOLDS } from '../performance/officePerformanceThresholds';
 import type { ParsedOfficeFile } from '../preview';
 import { OfficeResourceLimitError } from '../resource-policy/OfficeResourceLimitError';
-import { validateOfficeResourcePolicy } from '../resource-policy/OfficeResourcePolicy';
+import {
+  assertOfficeFileSize,
+  validateOfficeResourcePolicy,
+} from '../resource-policy/OfficeResourcePolicy';
 import {
   createOfficeDocumentSession,
   type OfficeDocumentSession,
@@ -47,13 +53,16 @@ const CFB_FILE_SIGNATURE = [
 
 /** 在进入 ZIP 读取器前识别加密 OOXML，避免向调用方暴露模糊解压错误。 */
 async function assertOoxmlFileIsNotEncrypted(
-  file: File,
+  file: OfficeInput,
   kind: PreviewKind,
+  signal: AbortSignal,
 ): Promise<void> {
   if (kind !== 'docx' && kind !== 'xlsx' && kind !== 'pptx') return;
-  const signature = new Uint8Array(
-    await file.slice(0, CFB_FILE_SIGNATURE.length).arrayBuffer(),
-  );
+  const signature = isOfficeRangeInput(file)
+    ? await file.read(0, Math.min(file.size, CFB_FILE_SIGNATURE.length), signal)
+    : new Uint8Array(
+        await file.slice(0, CFB_FILE_SIGNATURE.length).arrayBuffer(),
+      );
   const isCfb = CFB_FILE_SIGNATURE.every(
     (value, index) => signature[index] === value,
   );
@@ -65,7 +74,7 @@ async function assertOoxmlFileIsNotEncrypted(
   );
 }
 function createParseSession(
-  file: File,
+  file: OfficeInput,
   kind: PreviewKind,
   options: OfficeParseOptions,
   enablePartial: boolean,
@@ -82,6 +91,8 @@ function createParseSession(
   let status: OfficeParseSessionStatus = 'starting';
   let partialResult: OfficeFileViewerPreviewState | undefined;
   let ownershipTransferred = false;
+  if (isOfficeRangeInput(file))
+    documentSession.register({ dispose: () => file.close() });
 
   const emitProgress = (progress: ParseProgress) => {
     listeners.forEach((listener) => {
@@ -126,17 +137,8 @@ function createParseSession(
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
     try {
       validateOfficeResourcePolicy(resourcePolicy);
-      if (
-        resourcePolicy?.maxFileBytes !== undefined &&
-        file.size > resourcePolicy.maxFileBytes
-      ) {
-        throw new OfficeResourceLimitError(
-          'FILE_SIZE_LIMIT_EXCEEDED',
-          'Office 文件大小超过宿主配置的上限',
-          { limit: resourcePolicy.maxFileBytes, actual: file.size },
-        );
-      }
-      await assertOoxmlFileIsNotEncrypted(file, kind);
+      assertOfficeFileSize(file.size, resourcePolicy);
+      await assertOoxmlFileIsNotEncrypted(file, kind, documentSession.signal);
       if (resourcePolicy?.timeoutMs !== undefined) {
         timeoutId = setTimeout(() => {
           documentSession.abort(
@@ -203,6 +205,9 @@ function createParseSession(
         }
       }
 
+      // 区间输入必须交付 Source，不能为小文件或启动失败悄悄读取全文。
+      if (isOfficeRangeInput(file))
+        throw new Error('Office 区间输入未交付按需预览源');
       const adapterFactory = await loadOfficeSessionAdapterFactory(kind);
       sessionAdapter = adapterFactory({
         file,
@@ -293,6 +298,7 @@ function createParseSession(
       }
       if (!ownershipTransferred) await documentSession.dispose();
       if (cancelled) throw failure;
+      if (isOfficeSourceError(failure)) throw failure;
       throw normalizeOfficeFileViewerError(failure, {
         stage: 'parsing',
         previewKind: kind,
@@ -383,11 +389,13 @@ export function createOfficeParseSession(
 
 /** 创建仅供 OfficeFileViewer 使用的渐进解析会话。 */
 export function createOfficeFileViewerParseSession(
-  file: File,
+  file: OfficeInput,
   options: OfficeParseOptions = {},
   documentSession?: OfficeDocumentSession,
 ): OfficeFileViewerParseSession {
-  const kind = tryDetectPreviewKind(file.name);
+  const kind = isOfficeRangeInput(file)
+    ? file.previewKind
+    : tryDetectPreviewKind(file.name);
   if (!kind) {
     throw new OfficeFileViewerError(
       'UNSUPPORTED_FILE_TYPE',

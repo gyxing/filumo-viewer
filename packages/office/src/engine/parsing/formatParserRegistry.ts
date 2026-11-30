@@ -7,6 +7,7 @@ import {
 } from '../contracts/model';
 import type { OfficeParserPlugin } from '../contracts/parsingContracts';
 import type { OfficeDocumentSource } from '../contracts/types';
+import type { OfficeInput } from '../io/OfficeInput';
 import type { OfficeParseResourcePolicy } from '../resource-policy/OfficeResourcePolicy';
 import type { OfficeDocumentSession } from '../session';
 import {
@@ -19,10 +20,10 @@ import type {
   OfficeFileViewerPreviewHandle,
   OfficeFileViewerPreviewState,
 } from './internalTypes';
+import { isWorkerStartupError } from './runtime/WorkerRuntime';
 import type { WorkerSourceClient } from './runtime/source/WorkerSourceClient';
 import { WorkerSourceClient as WorkerSourceClientImpl } from './runtime/source/WorkerSourceClient';
 import type { RuntimeContext, RuntimeSink } from './runtime/types';
-import { isWorkerStartupError } from './runtime/WorkerRuntime';
 import type { OfficeFormatSessionAdapterFactory } from './sessionAdapters/types';
 import type { ParseProgress } from './types';
 
@@ -49,7 +50,7 @@ export type OfficeSourcePreviewContext = {
 
 /** 在大文件满足按需加载条件时创建预览源，否则交回普通解析流程。 */
 export type OfficeSourcePreviewFactory = (
-  file: File,
+  file: OfficeInput,
   context: OfficeSourcePreviewContext,
 ) => Promise<OfficeFileViewerPreviewHandle | undefined>;
 
